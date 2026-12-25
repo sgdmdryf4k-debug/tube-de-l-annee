@@ -92,7 +92,7 @@ button { font: inherit; }
 .song { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
 .pick {
   position: relative; overflow: hidden; min-width: 0; width: 100%; text-align: left; cursor: pointer; color: var(--fg);
-  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px;
   padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
 }
 .pick:disabled { cursor: default; color: var(--fg); }
@@ -126,6 +126,47 @@ button { font: inherit; }
 .recap .l { min-width: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
 .recap .l b { font-weight: 700; }
 
+
+.left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.cv { position: relative; display: block; flex: none; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--line); }
+.cv::after { content: "♪"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 1.6em; }
+.cv img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.3s; }
+.cv img.on { opacity: 1; }
+.cv .n { position: absolute; left: 0; top: 0; z-index: 2; min-width: 20px; padding: 0 5px; border-radius: 0 0 8px 0; background: var(--bg); color: var(--fg); font-size: 0.75rem; line-height: 20px; text-align: center; }
+.pick .cv { width: 52px; }
+.now { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.now .cv { width: clamp(88px, 28vw, 130px); border-radius: 12px; }
+.now-t { min-width: 0; }
+.now-title { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(1.25rem, 4vw, 1.8rem); line-height: 1.15; overflow-wrap: anywhere; }
+.now-artist { margin: 4px 0 0; color: var(--muted); font-size: 1.05rem; overflow-wrap: anywhere; }
+.v-row { display: flex; align-items: center; gap: 14px; }
+.v-row .cv { width: 88px; }
+.stage.final { display: flex; }
+@media (orientation: landscape) and (min-width: 640px) {
+  body { padding-block: 4px 8px; }
+  .wrap { max-width: 1320px; gap: 6px; }
+  header .lede, .foot, .long { display: none; }
+  h1 { font-size: 1.15rem; }
+  .strip i { height: 6px; }
+  .stage { display: grid; grid-template-columns: minmax(230px, 33%) minmax(0, 1fr); align-items: start; gap: 12px 16px; padding: 10px; }
+  .stage.final { display: flex; }
+  .left { gap: 8px; }
+  .stage-head { gap: 10px; }
+  .disc { width: 38px; }
+  .stage h2 { font-size: 1.9rem; }
+  .songs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; align-content: start; }
+  .song { gap: 4px; }
+  .listen { padding: 0; width: 28px; justify-content: center; }
+  .pick { padding: 4px 8px; gap: 8px; grid-template-columns: 42px minmax(0, 1fr) auto; }
+  .pick .cv { width: 42px; }
+  .t { font-size: 0.9rem; line-height: 1.2; }
+  .a { font-size: 0.76rem; line-height: 1.2; }
+  .now .cv { width: clamp(100px, 32vh, 260px); }
+  .now-title { font-size: 1.3rem; }
+  .btn { min-height: 40px; padding: 8px 16px; }
+  .verdict { padding: 10px 12px; gap: 8px; }
+  .v-row .cv { width: 72px; }
+}
 .foot { margin: 0; font-size: 0.8rem; color: var(--muted); max-width: 62ch; }
 @media (max-width: 420px) { .stage { padding: 16px; } .listen { padding: 0 10px; } }
 </style>
@@ -139,7 +180,7 @@ button { font: inherit; }
   </header>
   <div class="strip" id="strip" role="img" aria-label="Progression"></div>
   <section class="stage" id="stage"></section>
-  <p class="foot">Chaque extrait est l'aperçu de 30 secondes qu'iTunes a choisi pour le titre (souvent un passage fort, pas toujours le refrain), joué pendant 10 secondes. Le son se lit quand le fichier est ouvert dans un navigateur. Le bouton « Écouter » ouvre la chanson sur YouTube. La chanson « la plus connue » est mon choix éditorial, pas un classement officiel, et les années de sortie sont indicatives. BE : artiste belge. QC : artiste québécois. CH : artiste suisse.</p>
+  <p class="foot">Les pochettes viennent de Deezer ou d'iTunes. Chaque extrait est l'aperçu de 30 secondes qu'iTunes a choisi pour le titre (souvent un passage fort, pas toujours le refrain), joué pendant 10 secondes. Le son se lit quand le fichier est ouvert dans un navigateur. Le bouton « Écouter » ouvre la chanson sur YouTube. La chanson « la plus connue » est mon choix éditorial, pas un classement officiel, et les années de sortie sont indicatives. BE : artiste belge. QC : artiste québécois. CH : artiste suisse.</p>
 </div>
 
 <script>
@@ -208,6 +249,7 @@ let timer = null;
 const audio = new Audio();
 audio.preload = "auto";
 const cache = new Map();
+const covers = new Map();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const link = (s) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(s[0] + " " + s[1]);
@@ -247,8 +289,8 @@ async function deezer(song) {
   const artist = song[1].split(/ et | and |, /)[0];
   const q = song[0].replace(/…/g, " ") + " " + artist;
   const j = await jsonp("https://api.deezer.com/search?output=jsonp&limit=10&q=" + encodeURIComponent(q), 8000);
-  const x = pickByName(j && j.data, (r) => r.title, (r) => r.artist && r.artist.name, song);
-  return x && x.preview ? x.preview : null;
+  const x = pickByName((j && j.data || []).filter((r) => r.preview), (r) => r.title, (r) => r.artist && r.artist.name, song);
+  return x && x.preview ? { url: x.preview, cover: (x.album && (x.album.cover_big || x.album.cover_medium)) || "" } : null;
 }
 
 async function itunes(song, year) {
@@ -266,7 +308,7 @@ async function itunes(song, year) {
   }
   const items = (j.results || []).filter((x) => x.previewUrl).sort((a, b) => Math.abs(new Date(a.releaseDate).getFullYear() - year) - Math.abs(new Date(b.releaseDate).getFullYear() - year));
   const x = pickByName(items, (r) => r.trackName, (r) => r.artistName, song);
-  return x ? x.previewUrl : null;
+  return x ? { url: x.previewUrl, cover: (x.artworkUrl100 || "").replace(/\/\d+x\d+bb\./, "/600x600bb.") } : null;
 }
 
 function findPreview(song, year) {
@@ -276,8 +318,8 @@ function findPreview(song, year) {
     const errs = [];
     for (const [name, src] of [["Deezer", deezer], ["iTunes", itunes]]) {
       try {
-        const url = await src(song, year);
-        if (url) { S.sound = "ok"; return url; }
+        const got = await src(song, year);
+        if (got && got.url) { S.sound = "ok"; if (got.cover) covers.set(key, got.cover); return got.url; }
       } catch (e) { errs.push(name + " : " + ((e && e.message) || e)); }
     }
     if (errs.length === 2 && S.sound !== "ok") { S.sound = "blocked"; S.diag = errs.join(" ; "); }
@@ -293,6 +335,25 @@ function renderStrip() {
     const cls = r ? (r.ok ? "ok" : "ko") : (S.phase !== "final" && k === S.r ? "cur" : "");
     return `<i class="${cls}"></i>`;
   }).join("");
+}
+
+function cv(d, s, k, num) {
+  const c = covers.get(s[0] + "|" + s[1]);
+  return `<span class="cv">${num === false ? "" : `<span class="n">${k + 1}</span>`}<img alt="" data-k="${k}" data-y="${d.y}"${c ? ` src="${esc(c)}" class="on"` : ""}></span>`;
+}
+
+function fillCovers() {
+  const d = cur();
+  if (!d || S.phase === "final") return;
+  document.querySelectorAll("img[data-k]").forEach((img) => {
+    const k = Number(img.dataset.k), s = d.songs[k];
+    if (!s || img.dataset.y !== String(d.y) || img.getAttribute("src")) return;
+    if (S.phase === "listening" && k > S.i + 1) return;
+    findPreview(s, d.y).then(() => {
+      const c = covers.get(s[0] + "|" + s[1]);
+      if (c && img.isConnected && !img.getAttribute("src")) { img.onload = () => img.classList.add("on"); img.src = c; }
+    });
+  });
 }
 
 function songRow(d, s, k) {
@@ -314,16 +375,17 @@ function songRow(d, s, k) {
   const tag = s[2] ? `<span class="tag">${s[2]}</span>` : "<span></span>";
   return `<li class="${cls}">
     <button class="pick" type="button" data-k="${k}"${disabled}${ph === "choose" ? ` aria-pressed="${k === S.sel}"` : ""}>
-      <span class="n">${k + 1}</span>
+      ${cv(d, s, k)}
       <span class="txt"><span class="t">${esc(s[0])}</span><span class="a">${esc(s[1])}</span></span>
       ${tag}${bar}
     </button>
-    <a class="listen" href="${link(s)}" target="_blank" rel="noopener" aria-label="Écouter ${esc(s[0])} sur YouTube">Écouter ↗</a>
+    <a class="listen" href="${link(s)}" target="_blank" rel="noopener" aria-label="Écouter ${esc(s[0])} sur YouTube"><span class="long">Écouter </span>↗</a>
   </li>`;
 }
 
 function renderStage() {
   if (S.phase === "final") return renderFinal();
+  $("stage").className = "stage";
   const d = cur(), ph = S.phase, last = S.r === DATA.length - 1;
   let status = "", actions = "", verdict = "", note = "";
   if (S.sound === "blocked") note = `<p class="note">Le son n'a pas pu être chargé. « Écouter » ouvre la chanson sur YouTube en attendant.<br><small>Détail : ${esc(S.diag || "inconnu")}</small></p>`;
@@ -336,7 +398,7 @@ function renderStage() {
   } else if (ph === "listening") {
     status = `Extrait ${S.i + 1} sur 10`;
     actions = `<button class="btn" id="nextsong" type="button">${S.i < 9 ? "Suivant ›" : "Terminer ›"}</button>
-      <button class="btn ghost" id="skip" type="button">Passer à la sélection</button>`;
+      <button class="btn ghost" id="skip" type="button">Passer<span class="long"> à la sélection</span></button>`;
   } else if (ph === "choose") {
     const chosen = S.sel != null ? d.songs[S.sel] : null;
     status = chosen
@@ -346,23 +408,32 @@ function renderStage() {
       <button class="btn ghost" id="again" type="button">Réécouter</button>`;
   } else if (ph === "verdict") {
     const res = S.res[S.r], a = answerOf(d), picked = d.songs[res.pick];
+    const ai = d.songs.findIndex((s) => s[0] === d.answer);
     verdict = `<div class="verdict ${res.ok ? "ok" : "ko"}" id="verdict" role="status" tabindex="-1">
       <p class="v-title">${res.ok ? "Bonne réponse" : "Pas cette fois"}</p>
-      <p>${res.ok ? "" : `Tu as choisi « ${esc(picked[0])} ». `}La plus connue de ${d.y} : <strong>${esc(a[0])}</strong>, ${esc(a[1])}.</p>
+      <div class="v-row">${cv(d, d.songs[ai], ai, false)}<p>${res.ok ? "" : `Tu as choisi « ${esc(picked[0])} ». `}La plus connue de ${d.y} : <strong>${esc(a[0])}</strong>, ${esc(a[1])}.</p></div>
       <button class="btn" id="next" type="button">${last ? "Voir mon score" : "Année suivante"}</button>
     </div>`;
   }
-  const done = Object.keys(S.res).length;
+  let now = "";
+  if (ph === "listening") {
+    const s = d.songs[S.i];
+    now = `<div class="now">${cv(d, s, S.i, false)}<div class="now-t"><p class="now-title">${esc(s[0])}</p><p class="now-artist">${esc(s[1])}</p></div></div>`;
+  }
   $("stage").innerHTML = `
+    <div class="left">
     <div class="stage-head">
       <div class="disc${ph === "listening" ? " spin" : ""}" aria-hidden="true"></div>
       <div><p class="kicker">Année ${S.r + 1} sur ${DATA.length}</p><h2>${d.y}</h2></div>
     </div>
     ${note}
+    ${now}
     ${status ? `<p class="status" id="status">${status}</p>` : ""}
     ${actions ? `<div class="actions">${actions}</div>` : ""}
     ${verdict}
+    </div>
     <ol class="songs">${d.songs.map((s, k) => songRow(d, s, k)).join("")}</ol>`;
+  fillCovers();
   if (ph === "verdict") { const v = $("verdict"); v.scrollIntoView({ block: "nearest", behavior: "smooth" }); v.focus({ preventScroll: true }); }
 }
 
@@ -370,6 +441,7 @@ function renderFinal() {
   const keys = Object.keys(S.res).map(Number).sort((a, b) => a - b);
   const score = keys.filter((k) => S.res[k].ok).length;
   const msg = score === keys.length ? "Sans faute. Tu connais ton répertoire." : score / keys.length >= 0.6 ? "Belle oreille." : score / keys.length >= 0.3 ? "Pas mal du tout." : "Il reste de belles chansons à découvrir.";
+  $("stage").className = "stage final";
   $("stage").innerHTML = `
     <div class="stage-head">
       <div class="disc" aria-hidden="true"></div>
@@ -406,6 +478,7 @@ async function startListening() {
   stopTimer();
   // amorçage du son dans le geste de l'utilisateur
   try { audio.src = SILENT; const p = audio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {}); } catch (e) {}
   S.phase = "loading"; S.nosound = {}; S.sel = null; render();
   const d = cur();
   const url = await findPreview(d.songs[0], d.y);
