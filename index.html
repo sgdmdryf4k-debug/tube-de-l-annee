@@ -215,57 +215,73 @@ const cur = () => DATA[S.r];
 const answerOf = (d) => d.songs.find((s) => s[0] === d.answer);
 const norm = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 
-async function itunes(term) {
-  const url = "https://itunes.apple.com/search?media=music&entity=song&country=FR&limit=15&term=" + encodeURIComponent(term);
+function jsonp(url, ms) {
+  return new Promise((resolve, reject) => {
+    const cb = "cb" + Date.now().toString(36) + Math.floor(Math.random() * 1e6);
+    const s = document.createElement("script");
+    let to;
+    const cleanup = () => { clearTimeout(to); try { delete window[cb]; } catch (e) { window[cb] = undefined; } s.remove(); };
+    to = setTimeout(() => { cleanup(); reject(new Error("délai dépassé")); }, ms || 8000);
+    window[cb] = (j) => { cleanup(); resolve(j); };
+    s.onerror = () => { cleanup(); reject(new Error("script refusé")); };
+    s.src = url + (url.indexOf("?") >= 0 ? "&" : "?") + "callback=" + cb;
+    document.head.appendChild(s);
+  });
+}
+
+function pickByName(items, getTitle, getArtist, song) {
+  const t = norm(song[0].replace(/\(.*?\)/g, ""));
+  const aw = norm(song[1].split(/ et | and |, /)[0]).split(" ").filter((w) => w.length > 2);
+  for (const x of items || []) {
+    const tn = norm(String(getTitle(x) || "").replace(/\(.*?\)/g, ""));
+    const an = norm(getArtist(x) || "");
+    if (!(tn.includes(t) || t.includes(tn))) continue;
+    if (!aw.some((w) => an.includes(w))) continue;
+    if (/karaoke|instrumental|tribute|cover/i.test(String(getTitle(x)))) continue;
+    return x;
+  }
+  return null;
+}
+
+async function deezer(song) {
+  const artist = song[1].split(/ et | and |, /)[0];
+  const q = song[0].replace(/…/g, " ") + " " + artist;
+  const j = await jsonp("https://api.deezer.com/search?output=jsonp&limit=10&q=" + encodeURIComponent(q), 8000);
+  const x = pickByName(j && j.data, (r) => r.title, (r) => r.artist && r.artist.name, song);
+  return x && x.preview ? x.preview : null;
+}
+
+async function itunes(song, year) {
+  const artist = song[1].split(/ et | and |, /)[0];
+  const url = "https://itunes.apple.com/search?media=music&entity=song&country=FR&limit=15&term=" + encodeURIComponent(song[0].replace(/…/g, " ") + " " + artist);
+  let j;
   try {
     const ctrl = new AbortController();
     const to = setTimeout(() => ctrl.abort(), 6000);
     const r = await fetch(url, { signal: ctrl.signal });
     clearTimeout(to);
-    return await r.json();
+    j = await r.json();
   } catch (e) {
-    // repli : JSONP, au cas où le navigateur refuse la requête directe
-    return await new Promise((resolve, reject) => {
-      const cb = "__it" + Math.random().toString(36).slice(2);
-      const s = document.createElement("script");
-      const cleanup = () => { clearTimeout(to); delete window[cb]; s.remove(); };
-      const to = setTimeout(() => { cleanup(); reject(new Error("timeout")); }, 7000);
-      window[cb] = (j) => { cleanup(); resolve(j); };
-      s.onerror = () => { cleanup(); reject(new Error("jsonp")); };
-      s.src = url + "&callback=" + cb;
-      document.head.appendChild(s);
-    });
+    j = await jsonp(url, 8000);
   }
+  const items = (j.results || []).filter((x) => x.previewUrl).sort((a, b) => Math.abs(new Date(a.releaseDate).getFullYear() - year) - Math.abs(new Date(b.releaseDate).getFullYear() - year));
+  const x = pickByName(items, (r) => r.trackName, (r) => r.artistName, song);
+  return x ? x.previewUrl : null;
 }
 
 function findPreview(song, year) {
   const key = song[0] + "|" + song[1];
   if (cache.has(key)) return cache.get(key);
   const p = (async () => {
-    try {
-      const artist = song[1].split(/ et | and |, /)[0];
-      const term = song[0].replace(/…/g, " ") + " " + artist;
-      const j = await itunes(term);
-      const t = norm(song[0].replace(/\(.*?\)/g, ""));
-      const aw = norm(artist).split(" ").filter((w) => w.length > 2);
-      let best = null, bestScore = 1e9;
-      for (const x of j.results || []) {
-        if (!x.previewUrl) continue;
-        const tn = norm((x.trackName || "").replace(/\(.*?\)/g, ""));
-        const an = norm(x.artistName || "");
-        if (!(tn.includes(t) || t.includes(tn))) continue;
-        if (!aw.some((w) => an.includes(w))) continue;
-        const bad = /live|remix|karaoke|instrumental|cover|tribute|version/i.test((x.trackName || "") + " " + (x.collectionName || ""));
-        const ry = new Date(x.releaseDate).getFullYear();
-        const score = Math.abs(ry - year) + (bad ? 50 : 0);
-        if (score < bestScore) { best = x; bestScore = score; }
-      }
-      if (best) S.sound = "ok";
-      return best ? best.previewUrl : null;
-    } catch (e) {
-      if (S.sound !== "ok") S.sound = "blocked";
-      return null;
+    const errs = [];
+    for (const [name, src] of [["Deezer", deezer], ["iTunes", itunes]]) {
+      try {
+        const url = await src(song, year);
+        if (url) { S.sound = "ok"; return url; }
+      } catch (e) { errs.push(name + " : " + ((e && e.message) || e)); }
     }
+    if (errs.length === 2 && S.sound !== "ok") { S.sound = "blocked"; S.diag = errs.join(" ; "); }
+    return null;
   })();
   cache.set(key, p);
   return p;
@@ -310,7 +326,7 @@ function renderStage() {
   if (S.phase === "final") return renderFinal();
   const d = cur(), ph = S.phase, last = S.r === DATA.length - 1;
   let status = "", actions = "", verdict = "", note = "";
-  if (S.sound === "blocked") note = `<p class="note">Le son ne se charge pas dans cette page. Ouvre le fichier dans Safari ou Chrome, avec internet. En attendant, « Écouter » ouvre la chanson sur YouTube.</p>`;
+  if (S.sound === "blocked") note = `<p class="note">Le son n'a pas pu être chargé. « Écouter » ouvre la chanson sur YouTube en attendant.<br><small>Détail : ${esc(S.diag || "inconnu")}</small></p>`;
   if (ph === "intro") {
     status = `Dix chansons de ${d.y}, dix secondes chacune. Ensuite, tu choisis la plus connue.`;
     actions = `<button class="btn" id="go" type="button">Lancer l'écoute</button>
