@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tube de l'année</title>
+<meta name="claude:search" content="Jeu musical sur la chanson francophone. Pour chaque année de 1960 à 2010, dix chansons défilent pendant dix secondes chacune, puis on choisit la plus connue et on découvre le verdict. Un score final récapitule les années jouées. Proche d'un blind test ou d'un quiz musical.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: une colonne étroite. Bande de progression (51 années), puis une scène : disque, année, liste de dix titres. */
+:root {
+  --bg: #EEF1F7; --surface: #FFFFFF; --fg: #121A33; --muted: #566082; --line: #D3D9EA;
+  --accent: #2B3FD9; --accent-fg: #FFFFFF; --accent-soft: #E1E6FF;
+  --good: #14804F; --good-soft: #DDF3E8; --bad: #C2372F; --bad-soft: #FBE3E1; --warn-soft: #FFF1D6; --warn: #8A5A00;
+  --disc: #151C38;
+  --display: 'Bricolage Grotesque', system-ui, sans-serif; --body: 'DM Sans', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0D1226; --surface: #161C36; --fg: #E9ECF8; --muted: #9AA3C4; --line: #2A3358;
+    --accent: #8C9BFF; --accent-fg: #0D1226; --accent-soft: #232C5C;
+    --good: #5FD39A; --good-soft: #143A2B; --bad: #FF8A82; --bad-soft: #401B1A; --warn-soft: #3A2D0F; --warn: #F2C46B; --disc: #050813;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0D1226; --surface: #161C36; --fg: #E9ECF8; --muted: #9AA3C4; --line: #2A3358;
+  --accent: #8C9BFF; --accent-fg: #0D1226; --accent-soft: #232C5C;
+  --good: #5FD39A; --good-soft: #143A2B; --bad: #FF8A82; --bad-soft: #401B1A; --warn-soft: #3A2D0F; --warn: #F2C46B; --disc: #050813;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.5;
+  padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 680px; margin-inline: auto; display: flex; flex-direction: column; gap: 20px; }
+h1, h2 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(1.9rem, 6vw, 2.6rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
+.lede { margin: 8px 0 0; color: var(--muted); max-width: 52ch; }
+
+.strip { display: grid; grid-template-columns: repeat(51, 1fr); gap: 2px; }
+.strip i { height: 8px; border-radius: 2px; background: var(--line); }
+.strip i.ok { background: var(--good); }
+.strip i.ko { background: var(--bad); }
+.strip i.cur { background: var(--accent); }
+
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.stage-head { display: flex; align-items: center; gap: 16px; }
+.kicker { margin: 0; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.stage h2 { font-size: clamp(2.4rem, 10vw, 3.6rem); font-weight: 800; color: var(--accent); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.disc {
+  flex: none; width: 76px; aspect-ratio: 1; border-radius: 50%;
+  background:
+    radial-gradient(circle at center, var(--bg) 0 4%, var(--accent) 5% 19%, transparent 20%),
+    conic-gradient(from 30deg, rgba(255,255,255,0), rgba(255,255,255,0.18), rgba(255,255,255,0) 30%, rgba(255,255,255,0) 50%, rgba(255,255,255,0.18) 80%, rgba(255,255,255,0)),
+    repeating-radial-gradient(circle at center, var(--disc) 0 3px, rgba(255,255,255,0.09) 3px 4px);
+  background-color: var(--disc);
+}
+.disc.spin { animation: spin 2.4s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .disc.spin { animation: none; } }
+
+.status { margin: 0; color: var(--muted); min-height: 1.5em; }
+.note { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-size: 0.9rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.jump { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); }
+.jump select { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); min-height: 40px; }
+button { font: inherit; }
+.btn {
+  min-height: 44px; padding: 10px 20px; border-radius: 10px; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--accent-fg); font-family: var(--display); font-weight: 700; font-size: 1rem; cursor: pointer;
+}
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn:focus-visible, .pick:focus-visible, .listen:focus-visible, .jump select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.verdict { border-radius: 12px; padding: 14px 16px; border: 1px solid; display: flex; flex-direction: column; gap: 10px; }
+.verdict.ok { background: var(--good-soft); border-color: var(--good); }
+.verdict.ko { background: var(--bad-soft); border-color: var(--bad); }
+.verdict .v-title { margin: 0; font-family: var(--display); font-weight: 800; font-size: 1.3rem; }
+.verdict.ok .v-title { color: var(--good); }
+.verdict.ko .v-title { color: var(--bad); }
+.verdict p { margin: 0; }
+.verdict .btn { align-self: flex-start; }
+
+.songs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.song { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
+.pick {
+  position: relative; overflow: hidden; min-width: 0; width: 100%; text-align: left; cursor: pointer; color: var(--fg);
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+}
+.pick:disabled { cursor: default; color: var(--fg); }
+.n { font-family: var(--display); font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.txt { min-width: 0; display: flex; flex-direction: column; }
+.t { font-weight: 700; overflow-wrap: anywhere; }
+.a { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+.tag { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.listen {
+  display: flex; align-items: center; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--accent); text-decoration: none; font-weight: 700; font-size: 0.85rem; white-space: nowrap;
+}
+.song.todo .pick { opacity: 0.6; }
+.song.done .pick { opacity: 0.75; }
+.song.active .pick { border-color: var(--accent); background: var(--accent-soft); }
+.song.pickable .pick:hover { border-color: var(--accent); background: var(--accent-soft); }
+.song.selected .pick { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.song.right .pick { background: var(--good-soft); border-color: var(--good); }
+.song.wrong .pick { background: var(--bad-soft); border-color: var(--bad); }
+.song.dim .pick { opacity: 0.5; }
+
+.score { font-family: var(--display); font-weight: 800; font-size: clamp(2.4rem, 10vw, 3.6rem); color: var(--accent); margin: 0; line-height: 1; font-variant-numeric: tabular-nums; }
+.recap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.recap li { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; background: var(--bg); }
+.recap li.ok { border-color: var(--good); background: var(--good-soft); }
+.recap li.ko { border-color: var(--bad); background: var(--bad-soft); }
+.recap .d { font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.recap .l { min-width: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.recap .l b { font-weight: 700; }
+
+.foot { margin: 0; font-size: 0.8rem; color: var(--muted); max-width: 62ch; }
+@media (max-width: 420px) { .stage { padding: 16px; } .listen { padding: 0 10px; } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Tube de l'année</h1>
+    <p class="lede">Pour chaque année, dix chansons francophones défilent, dix secondes chacune. À la fin, choisis la plus connue.</p>
+  </header>
+  <div class="strip" id="strip" role="img" aria-label="Progression"></div>
+  <section class="stage" id="stage"></section>
+  <p class="foot">Chaque extrait est l'aperçu de 30 secondes qu'iTunes a choisi pour le titre (souvent un passage fort, pas toujours le refrain), joué pendant 10 secondes. Le son se lit quand le fichier est ouvert dans un navigateur. Le bouton « Écouter » ouvre la chanson sur YouTube. La chanson « la plus connue » est mon choix éditorial, pas un classement officiel, et les années de sortie sont indicatives. BE : artiste belge. QC : artiste québécois. CH : artiste suisse.</p>
+</div>
+
+<script>
+// année: [réponse, [[titre, artiste, pays?], ...]]  (10 chansons par année)
+const Y = {
+1960: ["Non, je ne regrette rien", [["Non, je ne regrette rien","Édith Piaf"],["Tom Pillibi","Jacqueline Boyer"],["Mustapha","Bob Azzam"],["Itsy bitsy petit bikini","Richard Anthony"],["Souvenirs, souvenirs","Johnny Hallyday"],["Tu te laisses aller","Charles Aznavour"],["Je m'voyais déjà","Charles Aznavour"],["L'Eau à la bouche","Serge Gainsbourg"],["Les Enfants du Pirée","Dalida"],["Mon amour pour toi","Fud Leclerc","BE"]]],
+1961: ["Et maintenant", [["Et maintenant","Gilbert Bécaud"],["Nous les amoureux","Jean-Claude Pascal"],["Garde-moi la dernière danse","Dalida"],["Eddy sois bon","Les Chaussettes noires"],["Printemps, avril carillonne","Jean-Paul Mauric"],["Ma môme","Jean Ferrat"],["Deux enfants au soleil","Jean Ferrat"],["La Chanson de Prévert","Serge Gainsbourg"],["Retiens la nuit","Johnny Hallyday"],["Santiano","Hugues Aufray"]]],
+1962: ["Tous les garçons et les filles", [["Tous les garçons et les filles","Françoise Hardy"],["Un premier amour","Isabelle Aubret"],["Le Plat Pays","Jacques Brel","BE"],["Les Comédiens","Charles Aznavour"],["Belles, belles, belles","Claude François"],["J'entends siffler le train","Richard Anthony"],["Le Jazz et la java","Claude Nougaro"],["Les Bourgeois","Jacques Brel","BE"],["Les Trompettes de la renommée","Georges Brassens"],["Sheila","Sheila"]]],
+1963: ["Dominique", [["Dominique","Sœur Sourire","BE"],["Tombe la neige","Salvatore Adamo","BE"],["Le Chant de Mallory","Alain Barrière"],["La Mamma","Charles Aznavour"],["L'École est finie","Sheila"],["Mathilde","Jacques Brel","BE"],["Da dou ron ron","Johnny Hallyday"],["Nuit et brouillard","Jean Ferrat"],["Si j'avais un marteau","Claude François"],["La Tendresse","Bourvil"]]],
+1964: ["Dis, quand reviendras-tu ?", [["Dis, quand reviendras-tu ?","Barbara"],["Nantes","Barbara"],["Mon pays","Gilles Vigneault","QC"],["Mon amie la rose","Françoise Hardy"],["Les Copains d'abord","Georges Brassens"],["Sacré Charlemagne","France Gall"],["La Plus Belle pour aller danser","Sylvie Vartan"],["Le Pénitencier","Johnny Hallyday"],["Couleur café","Serge Gainsbourg"],["Hier encore","Charles Aznavour"]]],
+1965: ["La Bohème", [["Poupée de cire, poupée de son","France Gall"],["La Bohème","Charles Aznavour"],["Capri c'est fini","Hervé Vilard"],["Aline","Christophe"],["L'Amitié","Françoise Hardy"],["Le Mal de vivre","Barbara"],["N'avoue jamais","Guy Mardel"],["Quand le film est triste","Sheila"],["Mirza","Nino Ferrer"],["Armstrong","Claude Nougaro"]]],
+1966: ["Et moi, et moi, et moi", [["Noir c'est noir","Johnny Hallyday"],["Les Sucettes","France Gall"],["Et moi, et moi, et moi","Jacques Dutronc"],["Les Playboys","Jacques Dutronc"],["Ces gens-là","Jacques Brel","BE"],["La Poupée qui fait non","Michel Polnareff"],["Les Élucubrations","Antoine"],["Mon credo","Mireille Mathieu"],["Bang Bang","Sheila"],["Les Cornichons","Nino Ferrer"]]],
+1967: ["Comme d'habitude", [["Comme d'habitude","Claude François"],["Emmenez-moi","Charles Aznavour"],["Inch'Allah","Salvatore Adamo","BE"],["Il doit faire beau là-bas","Noëlle Cordier"],["J'aime les filles","Jacques Dutronc"],["Comme un garçon","Sylvie Vartan"],["Les Dalton","Joe Dassin"],["Ciao amore ciao","Dalida"],["La Chanson des vieux amants","Jacques Brel","BE"],["Toulouse","Claude Nougaro"]]],
+1968: ["Il est cinq heures, Paris s'éveille", [["Le Temps des fleurs","Dalida"],["Il est cinq heures, Paris s'éveille","Jacques Dutronc"],["La Maritza","Sylvie Vartan"],["Comment te dire adieu","Françoise Hardy"],["La Source","Isabelle Aubret"],["Que serais-je sans toi","Jean Ferrat"],["Le Soleil noir","Barbara"],["Initials B.B.","Serge Gainsbourg"],["La Cavalerie","Julien Clerc"],["Le Bal des Laze","Michel Polnareff"]]],
+1969: ["Aux Champs-Élysées", [["Je t'aime… moi non plus","Serge Gainsbourg et Jane Birkin"],["Que je t'aime","Johnny Hallyday"],["Le Métèque","Georges Moustaki"],["Un jour, un enfant","Frida Boccara"],["Aux Champs-Élysées","Joe Dassin"],["Ma France","Jean Ferrat"],["Lindbergh","Robert Charlebois","QC"],["Wight is wight","Michel Delpech"],["Ma liberté","Georges Moustaki"],["69 année érotique","Serge Gainsbourg et Jane Birkin"]]],
+1970: ["Avec le temps", [["L'Aigle noir","Barbara"],["Avec le temps","Léo Ferré"],["Marie-Blanche","Guy Bonnet"],["Marlène","Henri Dès","CH"],["Viens l'oublier","Jean Vallée","BE"],["Ce n'est rien","Julien Clerc"],["L'Amérique","Joe Dassin"],["Darla dirladada","Dalida"],["Qui c'est celui-là","Pierre Vassiliu"],["Je suis un homme","Michel Polnareff"]]],
+1971: ["Mamy Blue", [["Un banc, un arbre, une rue","Séverine"],["Pour un flirt","Michel Delpech"],["Laisse-moi t'aimer","Mike Brant"],["Qui saura","Mike Brant"],["Mamy Blue","Nicoletta"],["Mourir d'aimer","Charles Aznavour"],["Du côté de chez Swann","Dave"],["Les Rois mages","Sheila"],["Non, non, rien n'a changé","Les Poppys"],["Ballade de Melody Nelson","Serge Gainsbourg"]]],
+1972: ["Le Lundi au soleil", [["Le Lundi au soleil","Claude François"],["Il est libre Max","Hervé Cristiani"],["Une belle histoire","Michel Fugain"],["Le Petit Jardin","Jacques Dutronc"],["Comé-comédie","Betty Mars"],["Tout, tout pour ma chérie","Michel Polnareff"],["Holidays","Michel Polnareff"],["Ma préférence","Julien Clerc"],["Les Passantes","Georges Brassens"],["Je n'aurai pas le temps","Michel Fugain"]]],
+1973: ["Je suis malade", [["Paroles, paroles","Dalida et Alain Delon"],["Il venait d'avoir 18 ans","Dalida"],["Je suis malade","Serge Lama"],["Tu te reconnaîtras","Anne-Marie David"],["Message personnel","Françoise Hardy"],["Vanina","Dave"],["Sans toi","Martine Clémenceau"],["La Maladie d'amour","Michel Sardou"],["Ma vie","Alain Barrière"],["J'ai un problème","Sylvie Vartan"]]],
+1974: ["Le Téléphone pleure", [["Les Mots bleus","Christophe"],["Le Mal aimé","Claude François"],["La Vie à vingt-cinq ans","Dani"],["Le Téléphone pleure","Claude François"],["Le Zizi","Pierre Perret"],["Mon vieux","Daniel Guichard"],["La Complainte du phoque en Alaska","Beau Dommage","QC"],["Gigi l'amoroso","Dalida"],["Si j'étais président","Gérard Lenorman"],["J'ai dix ans","Alain Souchon"]]],
+1975: ["L'Été indien", [["L'Été indien","Joe Dassin"],["Et si tu n'existais pas","Joe Dassin"],["Le Sud","Nino Ferrer"],["Le Lac Majeur","Mort Shuman"],["Et bonjour à toi l'artiste","Nicole Rieu"],["Le France","Michel Sardou"],["La Ballade des gens heureux","Gérard Lenorman"],["Une femme avec toi","Nicole Croisille"],["Hexagone","Renaud"],["Fais comme l'oiseau","Michel Fugain"]]],
+1976: ["Cette année-là", [["Cette année-là","Claude François"],["Un, deux, trois","Catherine Ferry"],["Je vais t'aimer","Michel Sardou"],["Vancouver","Véronique Sanson"],["L'Homme à tête de chou","Serge Gainsbourg"],["Judy et Cie","Pierre Rapsat","BE"],["Le Temps des colonies","Michel Sardou"],["Gabrielle","Johnny Hallyday"],["Seras-tu là ?","Michel Berger"],["Il avait les yeux bleus","Dalida"]]],
+1977: ["Alexandrie Alexandra", [["Alexandrie Alexandra","Claude François"],["L'Oiseau et l'enfant","Marie Myriam"],["Ça plane pour moi","Plastic Bertrand","BE"],["Petite Marie","Francis Cabrel"],["Allô maman bobo","Alain Souchon"],["Laisse béton","Renaud"],["Les Marquises","Jacques Brel","BE"],["Lily","Pierre Perret"],["Dans les yeux d'Émilie","Joe Dassin"],["Prendre un enfant par la main","Yves Duteil"]]],
+1978: ["Le Chanteur", [["Le Chanteur","Daniel Balavoine"],["Il y aura toujours des violons","Joël Prévost"],["Les Villes de solitude","Michel Sardou"],["Bidon","Alain Souchon"],["Pogo pogo","Plastic Bertrand","BE"],["Je vole","Michel Sardou"],["Le Blues du businessman","Claude Dubois","QC"],["Le Monde est stone","Fabienne Thibeault","QC"],["SOS d'un terrien en détresse","Diane Dufresne","QC"],["Génération 78","Dalida"]]],
+1979: ["Je l'aime à mourir", [["Je l'aime à mourir","Francis Cabrel"],["Le Banana Split","Lio","BE"],["Ma Gueule","Johnny Hallyday"],["Manureva","Alain Chamfort"],["La Bombe humaine","Téléphone"],["Il faut danser reggae","Dalida"],["Je suis l'enfant soleil","Anne-Marie David"],["Le Cœur grenadine","Laurent Voulzy"],["Le Cimetière des éléphants","Eddy Mitchell"],["Spacer","Sheila et B. Devotion"]]],
+1980: ["Il jouait du piano debout", [["Gaby oh Gaby","Alain Bashung"],["Dans mon H.L.M.","Renaud"],["Il jouait du piano debout","France Gall"],["Les Mains d'or","Bernard Lavilliers"],["Mon fils ma bataille","Daniel Balavoine"],["Quand j'serai K.O.","Alain Souchon"],["La Groupie du pianiste","Michel Berger"],["Amoureux solitaires","Lio","BE"],["Cherchez le garçon","Taxi Girl"],["Hé, hé m'sieurs dames","Profil"]]],
+1981: ["Les Lacs du Connemara", [["Les Lacs du Connemara","Michel Sardou"],["Vertige de l'amour","Alain Bashung"],["Il suffira d'un signe","Jean-Jacques Goldman"],["Humanahum","Jean Gabilou"],["Mise au point","Jakie Quartz"],["Dizzidence politik","Indochine"],["Résiste","France Gall"],["Pour le plaisir","Herbert Léonard"],["Comme un avion sans aile","Charlélie Couture"],["Tout pour la musique","France Gall"]]],
+1982: ["Cendrillon", [["Cendrillon","Téléphone"],["L'Aventurier","Indochine"],["Quand la musique est bonne","Jean-Jacques Goldman"],["Comme toi","Jean-Jacques Goldman"],["Les Corons","Pierre Bachelet"],["Femmes… je vous aime","Julien Clerc"],["Chante","Les Forbans"],["Les Cités d'or","Noam"],["Le Grand Sommeil","Étienne Daho"],["Toto 30 ans","Alain Souchon"]]],
+1983: ["Pull marine", [["Pull marine","Isabelle Adjani"],["Morgane de toi","Renaud"],["Succès fou","Christophe"],["Mourir sur scène","Dalida"],["Si la vie est cadeau","Corinne Hermès"],["Le Rital","Claude Barzotti"],["Dès que le vent soufflera","Renaud"],["Je t'attends","Francis Cabrel"],["Dieu que c'est beau","Daniel Balavoine"],["Lili voulait aller danser","Julien Clerc"]]],
+1984: ["Un autre monde", [["Plus près des étoiles","Gold"],["Envole-moi","Jean-Jacques Goldman"],["Marcia Baïla","Les Rita Mitsouko"],["Week-end à Rome","Étienne Daho"],["Un autre monde","Téléphone"],["Toute première fois","Jeanne Mas"],["Octobre","Francis Cabrel"],["Femme libérée","Cookie Dingler"],["Maman a tort","Mylène Farmer"],["Zouk-la sé sèl médikaman nou ni","Kassav'"]]],
+1985: ["Mistral gagnant", [["Mistral gagnant","Renaud"],["Je te donne","Jean-Jacques Goldman et Michael Jones"],["Sauver l'amour","Daniel Balavoine"],["L'Aziza","Daniel Balavoine"],["Belle-Île-en-mer","Laurent Voulzy"],["Je marche seul","Jean-Jacques Goldman"],["Quelque chose de Tennessee","Johnny Hallyday"],["Miss Maggie","Renaud"],["Elle a les yeux revolver","Marc Lavoine"],["Cœur de loup","Philippe Lafontaine","BE"]]],
+1986: ["Voyage, voyage", [["Voyage, voyage","Desireless"],["J'aime la vie","Sandra Kim","BE"],["Les Démons de minuit","Images"],["Ève lève-toi","Julie Pietri"],["Ouragan","Stéphanie de Monaco"],["Les Brunes comptent pas pour des prunes","Lio","BE"],["Libertine","Mylène Farmer"],["C'est comme ça","Les Rita Mitsouko"],["Épaule tattoo","Étienne Daho"],["Douce France","Carte de séjour"]]],
+1987: ["Joe le taxi", [["Joe le taxi","Vanessa Paradis"],["Ella, elle l'a","France Gall"],["Là-bas","Jean-Jacques Goldman et Sirima"],["Il changeait la vie","Jean-Jacques Goldman"],["Elle a fait un bébé toute seule","Jean-Jacques Goldman"],["Sans contrefaçon","Mylène Farmer"],["Mademoiselle chante le blues","Patricia Kaas"],["Les mots d'amour n'ont pas de dimanche","Christine Minier"],["Tristana","Mylène Farmer"],["Magdalena","Julie Pietri"]]],
+1988: ["Nuit de folie", [["Ne partez pas sans moi","Céline Dion","CH"],["Pourvu qu'elles soient douces","Mylène Farmer"],["Nuit de folie","Début de Soirée"],["Né quelque part","Maxime Le Forestier"],["Mon mec à moi","Patricia Kaas"],["Ultra moderne solitude","Alain Souchon"],["Zobi la mouche","Les Négresses vertes"],["Un roman d'amitié","Elsa et Glenn Medeiros"],["Des attractions désastres","Étienne Daho"],["Voilà l'été","Les Négresses vertes"]]],
+1989: ["Casser la voix", [["Casser la voix","Patrick Bruel"],["Maldon","Zouk Machine"],["J'ai volé la vie","Nathalie Pâque"],["Sarbacane","Francis Cabrel"],["Hélène","Roch Voisine","QC"],["Sans logique","Mylène Farmer"],["Aux sombres héros de l'amer","Noir Désir"],["Les Valses de Vienne","François Feldman"],["Place des grands hommes","Patrick Bruel"],["Pas assez de toi","Mano Negra"]]],
+1990: ["À toutes les filles", [["Il faut laisser le temps au temps","Félix Gray et Didier Barbelivien"],["À toutes les filles","Félix Gray et Didier Barbelivien"],["Alors regarde","Patrick Bruel"],["Diego, libre dans sa tête","Johnny Hallyday"],["White and Black Blues","Joëlle Ursull"],["Macédomienne","Philippe Lafontaine","BE"],["Né en 17 à Leidenstadt","Jean-Jacques Goldman"],["Bouge de là","MC Solaar"],["Les Murs de poussière","Francis Cabrel"],["Darlin'","Roch Voisine","QC"]]],
+1991: ["Désenchantée", [["Désenchantée","Mylène Farmer"],["Qui a le droit…","Patrick Bruel"],["La Zoubida","Lagaf'"],["Auteuil, Neuilly, Passy","Les Inconnus"],["Nouveau western","MC Solaar"],["Osez Joséphine","Alain Bashung"],["C'est le dernier qui a parlé qui a raison","Amina"],["Baltimore","Renaud"],["Saudade","Étienne Daho"],["Saga Africa","Yannick Noah"]]],
+1992: ["Dur dur d'être bébé !", [["Dur dur d'être bébé !","Jordy"],["Le Chat","Pow woW"],["Le lion est mort ce soir","Pow woW"],["Le Pouvoir des fleurs","Laurent Voulzy"],["Monté la riviè","Kali"],["Tostaky","Noir Désir"],["Jodie","Les Innocents"],["Que mon cœur lâche","Mylène Farmer"],["Didi","Khaled"],["Déjeuner en paix","Stephan Eicher","CH"]]],
+1993: ["Foule sentimentale", [["Foule sentimentale","Alain Souchon"],["Mama Corsica","Patrick Fiori"],["C'est déjà ça","Alain Souchon"],["Sous les jupes des filles","Alain Souchon"],["Un garçon pas comme les autres (Ziggy)","Céline Dion","QC"],["Mets de l'huile","Regg'Lyss"],["Sensualité","Axelle Red","BE"],["Il me dit que je suis belle","Patricia Kaas"],["Donne-moi une chance","Modern Times"],["Je danse le Mia","IAM"]]],
+1994: ["La Corrida", [["La Corrida","Francis Cabrel"],["Samedi soir sur la Terre","Francis Cabrel"],["Je suis un vrai garçon","Nina Morato"],["Ma liberté de penser","Florent Pagny"],["Sur la route","Gérald De Palmas"],["Obsolète","MC Solaar"],["Moi, tout simplement","Duilio","CH"],["Dieu m'a donné la foi","Ophélie Winter"],["Je t'aimais, je t'aime, je t'aimerai","Francis Cabrel"],["Plus que tout au monde","Pascal Obispo"]]],
+1995: ["Pour que tu m'aimes encore", [["Pour que tu m'aimes encore","Céline Dion","QC"],["Je sais pas","Céline Dion","QC"],["Respect","Alliance Ethnik"],["Sincèrement","Alliance Ethnik"],["Il me donne rendez-vous","Nathalie Santamaria"],["Zen","Zazie"],["XXL","Mylène Farmer"],["Destin","Céline Dion","QC"],["Dans les rues de Londres","Mylène Farmer"],["La voix est libre","Frédéric Etherlinck","BE"]]],
+1996: ["Aïcha", [["Aïcha","Khaled"],["Partir un jour","2Be3"],["Soirée disco","Boris"],["Diwanit bugale","Dan Ar Braz"],["L'Autre Finistère","Les Innocents"],["Viens voir le docteur","Doc Gynéco"],["Dans ma rue","Doc Gynéco"],["Pure","Lara Fabian","QC"],["Rouge ardent","Axelle Red","BE"],["Fan","Pascal Obispo"]]],
+1997: ["Savoir aimer", [["Savoir aimer","Florent Pagny"],["Tout","Lara Fabian","QC"],["Je t'aime","Lara Fabian","QC"],["Prenons notre temps","Poetic Lover"],["Te garder près de moi","Alliage et Boyzone"],["Il est vraiment phénoménal","Phénoménal Club"],["Toujours là pour toi","2Be3"],["Sentiments songes","Fanny"],["L'École du micro d'argent","IAM"],["Tournent les violons","Jean-Jacques Goldman"]]],
+1998: ["Belle", [["Belle","Garou, Daniel Lavoie et Patrick Fiori","QC"],["La Tribu de Dana","Manau"],["Tu m'oublieras","Larusso"],["Chanter pour ceux qui sont loin de chez eux","Lââm"],["Allumer le feu","Johnny Hallyday"],["S'il suffisait d'aimer","Céline Dion","QC"],["La Nuit je mens","Alain Bashung"],["Où aller","Marie Line"],["Je suis un homme","Zazie"],["L'Hymne de nos campagnes","Tryo"]]],
+1999: ["Il y a trop de gens qui t'aiment", [["Au nom de la rose","Moos"],["Il y a trop de gens qui t'aiment","Hélène Ségara"],["Jamais loin de toi","Lââm"],["Mais qui est la belette ?","Manau"],["Vivre pour le meilleur","Johnny Hallyday"],["La vie ne m'apprend rien","Liane Foly"],["Tu ne m'as pas laissé le temps","David Hallyday"],["Tonton du bled","113"],["Je te rends ton amour","Mylène Farmer"],["Tomber la chemise","Zebda"]]],
+2000: ["Moi… Lolita", [["Moi… Lolita","Alizée"],["Les Rois du monde","Roméo et Juliette"],["Ces soirées-là","Yannick"],["Seul","Garou","QC"],["L'Envie d'aimer","Daniel Lévi"],["Aimer","Cécilia Cara et Damien Sargue"],["Elle, tu l'aimes…","Hélène Ségara"],["Avant de partir","Ève Angeli"],["Parle-moi","Isabelle Boulay","QC"],["Elle est à toi","Assia"]]],
+2001: ["J'ai demandé à la lune", [["J'ai demandé à la lune","Indochine"],["Sous le vent","Garou et Céline Dion","QC"],["Les Mots","Mylène Farmer et Seal"],["Toutes les femmes de ta vie","L5"],["Près de moi","Lorie"],["À ma place","Zazie et Axel Bauer"],["J'ai tout oublié","Marc Lavoine et Cristina Marocco"],["Hasta la vista","MC Solaar"],["La Voix des sages","Yannick Noah"],["Le Vent nous portera","Noir Désir"]]],
+2002: ["Manhattan-Kaboul", [["Marie","Johnny Hallyday"],["Tu trouveras","Natasha St-Pier","QC"],["Manhattan-Kaboul","Renaud et Axelle Red"],["Tous ensemble","Johnny Hallyday"],["Un enfant de toi","Phil Barney et Marlène Duval"],["Au soleil","Jenifer"],["Inch'Allah","MC Solaar"],["Qui est l'exemple ?","Rohff"],["Quelqu'un m'a dit","Carla Bruni"],["Il faut du temps","Sandrine François"]]],
+2003: ["Parler à mon père", [["Parler à mon père","Céline Dion","QC"],["Hey Oh","Tragédie"],["Entre nous","Chimène Badi"],["Sur un air latino","Lorie"],["Monts et merveilles","Louisa Baïleche"],["DJ","Diam's"],["Dernière danse","Kyo"],["Respire","Mickey 3D"],["J'en ai marre !","Alizée"],["Laisse parler les gens","Jocelyne Labylle et Cheela"]]],
+2004: ["Face à la mer", [["Femme Like U","K.Maro","QC"],["Face à la mer","Calogero et Passi"],["Ma philosophie","Amel Bent"],["La Rivière de notre enfance","Garou et Michel Sardou","QC"],["Tout le bonheur du monde","Sinsemilia"],["Sobri (notre destin)","Leslie"],["Laissez-moi danser","Star Academy 4"],["À chaque pas","Jonatan Cerrada"],["Si seulement je pouvais lui manquer","Calogero"],["Parce qu'on vient de loin","Corneille"]]],
+2005: ["Un monde parfait", [["Un monde parfait","Ilona Mitrecey"],["T'es pas cap Pinocchio","Pinocchio"],["C'est les vacances","Ilona Mitrecey"],["Chacun pense à soi","Ortal"],["Le Dîner","Bénabar"],["Caravane","Raphaël"],["Ta douleur","Camille"],["L'Effet papillon","Bénabar"],["La Femme chocolat","Olivia Ruiz"],["C'est quand le bonheur ?","Cali"]]],
+2006: ["Fous ta cagoule", [["Il était temps","Virginie Pouchain"],["Fous ta cagoule","Fatal Bazooka"],["Marly-Gomont","Kamini"],["Coup de boule","La Plage"],["Ma France à moi","Diam's"],["La Boulette","Diam's"],["Midi 20","Grand Corps Malade"],["Ça me vexe","Mademoiselle K"],["Ma révolution","Jenifer"],["Pomme C","Calogero"]]],
+2007: ["Double je", [["Double je","Christophe Willem"],["L'Amour à la française","Les Fatals Picards"],["Je veux te voir","Yelle"],["Dis-moi","BB Brunes"],["On s'attache","Christophe Maé"],["Belle demoiselle","Christophe Maé"],["À fleur de toi","Vitaa"],["Je cours","Mickaël Miro"],["Beau","Emmanuel Moire"],["Louxor j'adore","Philippe Katerine"]]],
+2008: ["Toi + moi", [["Toi + moi","Grégoire"],["Divine","Sébastien Tellier"],["Moi… Lolita","Julien Doré"],["Bleu pétrole","Alain Bashung"],["Dégénération","Mylène Farmer"],["Le Ciel est mon toit","Mickaël Miro"],["Un jour au mauvais endroit","Calogero"],["Et si c'était lui","Shy'm"],["Les Limites","Julien Doré"],["Jacques a dit","Christophe Willem"]]],
+2009: ["Alors on danse", [["Alors on danse","Stromae","BE"],["Et s'il fallait le faire","Patricia Kaas"],["J'traîne des pieds","Olivia Ruiz"],["Ça m'énerve","Helmut Fritz"],["Comme des enfants","Cœur de pirate","QC"],["Up Saw Liz","Stromae","BE"],["Saint-Valentin","Orelsan"],["Perdu d'avance","Orelsan"],["Coups et blessures","BB Brunes"],["Jamais la paix","Mademoiselle K"]]],
+2010: ["Je veux", [["Je veux","Zaz"],["Dingue, dingue, dingue","Christophe Maé"],["Pour un infidèle","Cœur de pirate et Julien Doré","QC"],["Help Myself (Nous ne faisons que passer)","Gaëtan Roussel"],["Je sais","Shy'm"],["Désolé","Sexion d'Assaut"],["Non non non","Camélia Jordana"],["J'aimerais tellement","Jena Lee"],["Juste une photo de toi","M. Pokora"],["Il y a","Vanessa Paradis"]]]
+};
+
+const DUR = 10000;
+const YEARS = Object.keys(Y).map(Number).sort((a, b) => a - b);
+const DATA = YEARS.map((y) => ({ y, answer: Y[y][0], songs: Y[y][1] }));
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+const S = { r: 0, phase: "intro", i: 0, t0: 0, res: {}, sound: "unknown", nosound: {} };
+let timer = null;
+const audio = new Audio();
+audio.preload = "auto";
+const cache = new Map();
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const link = (s) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(s[0] + " " + s[1]);
+const cur = () => DATA[S.r];
+const answerOf = (d) => d.songs.find((s) => s[0] === d.answer);
+const norm = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+
+async function itunes(term) {
+  const url = "https://itunes.apple.com/search?media=music&entity=song&country=FR&limit=15&term=" + encodeURIComponent(term);
+  try {
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 6000);
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(to);
+    return await r.json();
+  } catch (e) {
+    // repli : JSONP, au cas où le navigateur refuse la requête directe
+    return await new Promise((resolve, reject) => {
+      const cb = "__it" + Math.random().toString(36).slice(2);
+      const s = document.createElement("script");
+      const cleanup = () => { clearTimeout(to); delete window[cb]; s.remove(); };
+      const to = setTimeout(() => { cleanup(); reject(new Error("timeout")); }, 7000);
+      window[cb] = (j) => { cleanup(); resolve(j); };
+      s.onerror = () => { cleanup(); reject(new Error("jsonp")); };
+      s.src = url + "&callback=" + cb;
+      document.head.appendChild(s);
+    });
+  }
+}
+
+function findPreview(song, year) {
+  const key = song[0] + "|" + song[1];
+  if (cache.has(key)) return cache.get(key);
+  const p = (async () => {
+    try {
+      const artist = song[1].split(/ et | and |, /)[0];
+      const term = song[0].replace(/…/g, " ") + " " + artist;
+      const j = await itunes(term);
+      const t = norm(song[0].replace(/\(.*?\)/g, ""));
+      const aw = norm(artist).split(" ").filter((w) => w.length > 2);
+      let best = null, bestScore = 1e9;
+      for (const x of j.results || []) {
+        if (!x.previewUrl) continue;
+        const tn = norm((x.trackName || "").replace(/\(.*?\)/g, ""));
+        const an = norm(x.artistName || "");
+        if (!(tn.includes(t) || t.includes(tn))) continue;
+        if (!aw.some((w) => an.includes(w))) continue;
+        const bad = /live|remix|karaoke|instrumental|cover|tribute|version/i.test((x.trackName || "") + " " + (x.collectionName || ""));
+        const ry = new Date(x.releaseDate).getFullYear();
+        const score = Math.abs(ry - year) + (bad ? 50 : 0);
+        if (score < bestScore) { best = x; bestScore = score; }
+      }
+      if (best) S.sound = "ok";
+      return best ? best.previewUrl : null;
+    } catch (e) {
+      if (S.sound !== "ok") S.sound = "blocked";
+      return null;
+    }
+  })();
+  cache.set(key, p);
+  return p;
+}
+
+function renderStrip() {
+  $("strip").innerHTML = DATA.map((d, k) => {
+    const r = S.res[k];
+    const cls = r ? (r.ok ? "ok" : "ko") : (S.phase !== "final" && k === S.r ? "cur" : "");
+    return `<i class="${cls}"></i>`;
+  }).join("");
+}
+
+function songRow(d, s, k) {
+  const ph = S.phase;
+  let cls = "song", disabled = " disabled", bar = "";
+  if (ph === "intro" || ph === "loading") cls += " todo";
+  if (ph === "listening") {
+    if (k < S.i) cls += " done";
+    else if (k === S.i) { cls += " active"; bar = '<span class="bar"><i></i></span>'; }
+    else cls += " todo";
+  }
+  if (ph === "choose") { cls += " pickable"; disabled = ""; if (k === S.sel) cls += " selected"; }
+  if (ph === "verdict") {
+    const res = S.res[S.r];
+    if (s[0] === d.answer) cls += " right";
+    else if (k === res.pick) cls += " wrong";
+    else cls += " dim";
+  }
+  const tag = s[2] ? `<span class="tag">${s[2]}</span>` : "<span></span>";
+  return `<li class="${cls}">
+    <button class="pick" type="button" data-k="${k}"${disabled}${ph === "choose" ? ` aria-pressed="${k === S.sel}"` : ""}>
+      <span class="n">${k + 1}</span>
+      <span class="txt"><span class="t">${esc(s[0])}</span><span class="a">${esc(s[1])}</span></span>
+      ${tag}${bar}
+    </button>
+    <a class="listen" href="${link(s)}" target="_blank" rel="noopener" aria-label="Écouter ${esc(s[0])} sur YouTube">Écouter ↗</a>
+  </li>`;
+}
+
+function renderStage() {
+  if (S.phase === "final") return renderFinal();
+  const d = cur(), ph = S.phase, last = S.r === DATA.length - 1;
+  let status = "", actions = "", verdict = "", note = "";
+  if (S.sound === "blocked") note = `<p class="note">Le son ne se charge pas dans cette page. Ouvre le fichier dans Safari ou Chrome, avec internet. En attendant, « Écouter » ouvre la chanson sur YouTube.</p>`;
+  if (ph === "intro") {
+    status = `Dix chansons de ${d.y}, dix secondes chacune. Ensuite, tu choisis la plus connue.`;
+    actions = `<button class="btn" id="go" type="button">Lancer l'écoute</button>
+      <label class="jump" for="jump">Année <select id="jump">${DATA.map((x, k) => `<option value="${k}"${k === S.r ? " selected" : ""}>${x.y}</option>`).join("")}</select></label>`;
+  } else if (ph === "loading") {
+    status = "Chargement du premier extrait…";
+  } else if (ph === "listening") {
+    status = `Extrait ${S.i + 1} sur 10`;
+    actions = `<button class="btn" id="nextsong" type="button">${S.i < 9 ? "Suivant ›" : "Terminer ›"}</button>
+      <button class="btn ghost" id="skip" type="button">Passer à la sélection</button>`;
+  } else if (ph === "choose") {
+    const chosen = S.sel != null ? d.songs[S.sel] : null;
+    status = chosen
+      ? `Ton choix : « ${esc(chosen[0])} ». Touche-la encore pour annuler, ou choisis-en une autre.`
+      : "Écoute terminée. Touche la chanson que tu penses la plus connue, puis valide.";
+    actions = `<button class="btn" id="validate" type="button"${chosen ? "" : " disabled"}>Valider mon choix</button>
+      <button class="btn ghost" id="again" type="button">Réécouter</button>`;
+  } else if (ph === "verdict") {
+    const res = S.res[S.r], a = answerOf(d), picked = d.songs[res.pick];
+    verdict = `<div class="verdict ${res.ok ? "ok" : "ko"}" id="verdict" role="status" tabindex="-1">
+      <p class="v-title">${res.ok ? "Bonne réponse" : "Pas cette fois"}</p>
+      <p>${res.ok ? "" : `Tu as choisi « ${esc(picked[0])} ». `}La plus connue de ${d.y} : <strong>${esc(a[0])}</strong>, ${esc(a[1])}.</p>
+      <button class="btn" id="next" type="button">${last ? "Voir mon score" : "Année suivante"}</button>
+    </div>`;
+  }
+  const done = Object.keys(S.res).length;
+  $("stage").innerHTML = `
+    <div class="stage-head">
+      <div class="disc${ph === "listening" ? " spin" : ""}" aria-hidden="true"></div>
+      <div><p class="kicker">Année ${S.r + 1} sur ${DATA.length}</p><h2>${d.y}</h2></div>
+    </div>
+    ${note}
+    ${status ? `<p class="status" id="status">${status}</p>` : ""}
+    ${actions ? `<div class="actions">${actions}</div>` : ""}
+    ${verdict}
+    <ol class="songs">${d.songs.map((s, k) => songRow(d, s, k)).join("")}</ol>`;
+  if (ph === "verdict") { const v = $("verdict"); v.scrollIntoView({ block: "nearest", behavior: "smooth" }); v.focus({ preventScroll: true }); }
+}
+
+function renderFinal() {
+  const keys = Object.keys(S.res).map(Number).sort((a, b) => a - b);
+  const score = keys.filter((k) => S.res[k].ok).length;
+  const msg = score === keys.length ? "Sans faute. Tu connais ton répertoire." : score / keys.length >= 0.6 ? "Belle oreille." : score / keys.length >= 0.3 ? "Pas mal du tout." : "Il reste de belles chansons à découvrir.";
+  $("stage").innerHTML = `
+    <div class="stage-head">
+      <div class="disc" aria-hidden="true"></div>
+      <div><p class="kicker">Résultat</p><h2>${score} sur ${keys.length}</h2></div>
+    </div>
+    <p class="status">${msg}</p>
+    <ul class="recap">${keys.map((k) => {
+      const d = DATA[k], r = S.res[k], a = answerOf(d), p = d.songs[r.pick];
+      return `<li class="${r.ok ? "ok" : "ko"}"><span class="d">${d.y}</span><span class="l">${r.ok ? "✓" : "✗"} ${r.ok ? `<b>${esc(a[0])}</b>, ${esc(a[1])}` : `Ton choix : ${esc(p[0])}. La plus connue : <b>${esc(a[0])}</b>, ${esc(a[1])}`}</span></li>`;
+    }).join("")}</ul>
+    <div class="actions"><button class="btn" id="restart" type="button">Rejouer</button></div>`;
+}
+
+function render() { renderStrip(); renderStage(); }
+
+function stopTimer() { if (timer) { clearInterval(timer); timer = null; } try { audio.pause(); } catch (e) {} }
+
+function playSong(k, url) {
+  if (!url) { S.nosound[k] = true; return; }
+  try {
+    audio.src = url;
+    audio.currentTime = 0;
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => { S.nosound[k] = true; });
+  } catch (e) { S.nosound[k] = true; }
+}
+
+function prefetch(k) {
+  const d = cur();
+  if (k < d.songs.length) findPreview(d.songs[k], d.y);
+}
+
+async function startListening() {
+  stopTimer();
+  // amorçage du son dans le geste de l'utilisateur
+  try { audio.src = SILENT; const p = audio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  S.phase = "loading"; S.nosound = {}; S.sel = null; render();
+  const d = cur();
+  const url = await findPreview(d.songs[0], d.y);
+  if (S.phase !== "loading") return;
+  S.phase = "listening"; S.i = 0; S.t0 = Date.now();
+  render();
+  playSong(0, url);
+  prefetch(1);
+  timer = setInterval(tick, 100);
+}
+
+function advance() {
+  try { audio.pause(); } catch (x) {}
+  if (S.i < 9) {
+    S.i++; S.t0 = Date.now();
+    const k = S.i, d = cur();
+    render();
+    findPreview(d.songs[k], d.y).then((url) => { if (S.phase === "listening" && S.i === k) playSong(k, url); });
+    prefetch(k + 1);
+  } else { stopTimer(); S.sel = null; S.phase = "choose"; render(); }
+}
+
+function tick() {
+  const e = Date.now() - S.t0;
+  if (e >= DUR) { advance(); return; }
+  const bar = document.querySelector(".song.active .bar i");
+  if (bar) bar.style.width = (e / DUR * 100) + "%";
+  const st = $("status");
+  if (st) st.textContent = `Extrait ${S.i + 1} sur 10 · encore ${Math.ceil((DUR - e) / 1000)} s` + (S.nosound[S.i] ? " · pas d'extrait sonore, utilise « Écouter »" : "");
+}
+
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest("button");
+  if (!t) return;
+  if (t.id === "go" || t.id === "again") startListening();
+  else if (t.id === "nextsong") { if (S.phase === "listening") advance(); }
+  else if (t.id === "skip") { stopTimer(); S.sel = null; S.phase = "choose"; render(); }
+  else if (t.id === "next") {
+    stopTimer();
+    if (S.r < DATA.length - 1) { S.r++; S.phase = "intro"; } else { S.phase = "final"; }
+    render(); window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  else if (t.id === "restart") { stopTimer(); S.r = 0; S.phase = "intro"; S.res = {}; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  else if (t.classList.contains("pick") && S.phase === "choose") {
+    const k = Number(t.dataset.k);
+    S.sel = S.sel === k ? null : k;
+    render();
+  }
+  else if (t.id === "validate" && S.phase === "choose" && S.sel != null) {
+    const d = cur();
+    S.res[S.r] = { pick: S.sel, ok: d.songs[S.sel][0] === d.answer };
+    S.phase = "verdict"; render();
+  }
+});
+document.addEventListener("change", (ev) => {
+  if (ev.target.id === "jump") { S.r = Number(ev.target.value); render(); }
+});
+
+render();
+</script>
+
+</body>
+</html>
