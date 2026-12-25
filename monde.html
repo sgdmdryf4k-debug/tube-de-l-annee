@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tubes du monde</title>
+<meta name="claude:search" content="Jeu musical sur les plus grands tubes internationaux. Pour chaque année de 1970 à 2010, dix chansons défilent pendant dix secondes chacune, puis on choisit la plus connue et on découvre le verdict. Un score final récapitule les années jouées. Proche d'un blind test ou d'un quiz musical.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: une colonne étroite. Bande de progression (51 années), puis une scène : disque, année, liste de dix titres. */
+:root {
+  --bg: #EEF1F7; --surface: #FFFFFF; --fg: #121A33; --muted: #566082; --line: #D3D9EA;
+  --accent: #2B3FD9; --accent-fg: #FFFFFF; --accent-soft: #E1E6FF;
+  --good: #14804F; --good-soft: #DDF3E8; --bad: #C2372F; --bad-soft: #FBE3E1; --warn-soft: #FFF1D6; --warn: #8A5A00;
+  --disc: #151C38;
+  --display: 'Bricolage Grotesque', system-ui, sans-serif; --body: 'DM Sans', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0D1226; --surface: #161C36; --fg: #E9ECF8; --muted: #9AA3C4; --line: #2A3358;
+    --accent: #8C9BFF; --accent-fg: #0D1226; --accent-soft: #232C5C;
+    --good: #5FD39A; --good-soft: #143A2B; --bad: #FF8A82; --bad-soft: #401B1A; --warn-soft: #3A2D0F; --warn: #F2C46B; --disc: #050813;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0D1226; --surface: #161C36; --fg: #E9ECF8; --muted: #9AA3C4; --line: #2A3358;
+  --accent: #8C9BFF; --accent-fg: #0D1226; --accent-soft: #232C5C;
+  --good: #5FD39A; --good-soft: #143A2B; --bad: #FF8A82; --bad-soft: #401B1A; --warn-soft: #3A2D0F; --warn: #F2C46B; --disc: #050813;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.5;
+  padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 680px; margin-inline: auto; display: flex; flex-direction: column; gap: 20px; }
+h1, h2 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(1.9rem, 6vw, 2.6rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
+.lede { margin: 8px 0 0; color: var(--muted); max-width: 52ch; }
+
+.strip { display: grid; grid-template-columns: repeat(41, 1fr); gap: 2px; }
+.strip i { height: 8px; border-radius: 2px; background: var(--line); }
+.strip i.ok { background: var(--good); }
+.strip i.ko { background: var(--bad); }
+.strip i.cur { background: var(--accent); }
+
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.stage-head { display: flex; align-items: center; gap: 16px; }
+.kicker { margin: 0; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.stage h2 { font-size: clamp(2.4rem, 10vw, 3.6rem); font-weight: 800; color: var(--accent); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.disc {
+  flex: none; width: 76px; aspect-ratio: 1; border-radius: 50%;
+  background:
+    radial-gradient(circle at center, var(--bg) 0 4%, var(--accent) 5% 19%, transparent 20%),
+    conic-gradient(from 30deg, rgba(255,255,255,0), rgba(255,255,255,0.18), rgba(255,255,255,0) 30%, rgba(255,255,255,0) 50%, rgba(255,255,255,0.18) 80%, rgba(255,255,255,0)),
+    repeating-radial-gradient(circle at center, var(--disc) 0 3px, rgba(255,255,255,0.09) 3px 4px);
+  background-color: var(--disc);
+}
+.disc.spin { animation: spin 2.4s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .disc.spin { animation: none; } }
+
+.status { margin: 0; color: var(--muted); min-height: 1.5em; }
+.note { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-size: 0.9rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.jump { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); }
+.jump select { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); min-height: 40px; }
+button { font: inherit; }
+.btn {
+  min-height: 44px; padding: 10px 20px; border-radius: 10px; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--accent-fg); font-family: var(--display); font-weight: 700; font-size: 1rem; cursor: pointer;
+}
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn:focus-visible, .pick:focus-visible, .listen:focus-visible, .jump select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.verdict { border-radius: 12px; padding: 14px 16px; border: 1px solid; display: flex; flex-direction: column; gap: 10px; }
+.verdict.ok { background: var(--good-soft); border-color: var(--good); }
+.verdict.ko { background: var(--bad-soft); border-color: var(--bad); }
+.verdict .v-title { margin: 0; font-family: var(--display); font-weight: 800; font-size: 1.3rem; }
+.verdict.ok .v-title { color: var(--good); }
+.verdict.ko .v-title { color: var(--bad); }
+.verdict p { margin: 0; }
+.verdict .btn { align-self: flex-start; }
+
+.songs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.song { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
+.pick {
+  position: relative; overflow: hidden; min-width: 0; width: 100%; text-align: left; cursor: pointer; color: var(--fg);
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+}
+.pick:disabled { cursor: default; color: var(--fg); }
+.n { font-family: var(--display); font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.txt { min-width: 0; display: flex; flex-direction: column; }
+.t { font-weight: 700; overflow-wrap: anywhere; }
+.a { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+.tag { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.listen {
+  display: flex; align-items: center; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--accent); text-decoration: none; font-weight: 700; font-size: 0.85rem; white-space: nowrap;
+}
+.song.todo .pick { opacity: 0.6; }
+.song.done .pick { opacity: 0.75; }
+.song.active .pick { border-color: var(--accent); background: var(--accent-soft); }
+.song.pickable .pick:hover { border-color: var(--accent); background: var(--accent-soft); }
+.song.selected .pick { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.song.right .pick { background: var(--good-soft); border-color: var(--good); }
+.song.wrong .pick { background: var(--bad-soft); border-color: var(--bad); }
+.song.dim .pick { opacity: 0.5; }
+
+.score { font-family: var(--display); font-weight: 800; font-size: clamp(2.4rem, 10vw, 3.6rem); color: var(--accent); margin: 0; line-height: 1; font-variant-numeric: tabular-nums; }
+.recap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.recap li { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; background: var(--bg); }
+.recap li.ok { border-color: var(--good); background: var(--good-soft); }
+.recap li.ko { border-color: var(--bad); background: var(--bad-soft); }
+.recap .d { font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.recap .l { min-width: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.recap .l b { font-weight: 700; }
+
+
+.left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.cv { position: relative; display: block; flex: none; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--line); }
+.cv::after { content: "♪"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 1.6em; }
+.cv img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.3s; }
+.cv img.on { opacity: 1; }
+.cv .n { position: absolute; left: 0; top: 0; z-index: 2; min-width: 20px; padding: 0 5px; border-radius: 0 0 8px 0; background: var(--bg); color: var(--fg); font-size: 0.75rem; line-height: 20px; text-align: center; }
+.pick .cv { width: 52px; }
+.now { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.now .cv { width: clamp(88px, 28vw, 130px); border-radius: 12px; }
+.now-t { min-width: 0; }
+.now-title { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(1.25rem, 4vw, 1.8rem); line-height: 1.15; overflow-wrap: anywhere; }
+.now-artist { margin: 4px 0 0; color: var(--muted); font-size: 1.05rem; overflow-wrap: anywhere; }
+.v-row { display: flex; align-items: center; gap: 14px; }
+.v-row .cv { width: 88px; }
+.stage.final { display: flex; }
+@media (orientation: landscape) and (min-width: 640px) {
+  body { padding-block: 4px 8px; }
+  .wrap { max-width: 1320px; gap: 6px; }
+  header .lede, .foot, .long { display: none; }
+  h1 { font-size: 1.15rem; }
+  .strip i { height: 6px; }
+  .stage { display: grid; grid-template-columns: minmax(230px, 33%) minmax(0, 1fr); align-items: start; gap: 12px 16px; padding: 10px; }
+  .stage.final { display: flex; }
+  .left { gap: 8px; }
+  .stage-head { gap: 10px; }
+  .disc { width: 38px; }
+  .stage h2 { font-size: 1.9rem; }
+  .songs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; align-content: start; }
+  .song { gap: 4px; }
+  .listen { padding: 0; width: 28px; justify-content: center; }
+  .pick { padding: 4px 8px; gap: 8px; grid-template-columns: 42px minmax(0, 1fr) auto; }
+  .pick .cv { width: 42px; }
+  .t { font-size: 0.9rem; line-height: 1.2; }
+  .a { font-size: 0.76rem; line-height: 1.2; }
+  .now .cv { width: clamp(100px, 32vh, 260px); }
+  .now-title { font-size: 1.3rem; }
+  .btn { min-height: 40px; padding: 8px 16px; }
+  .verdict { padding: 10px 12px; gap: 8px; }
+  .v-row .cv { width: 72px; }
+}
+.foot { margin: 0; font-size: 0.8rem; color: var(--muted); max-width: 62ch; }
+@media (max-width: 420px) { .stage { padding: 16px; } .listen { padding: 0 10px; } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Tubes du monde</h1>
+    <p class="lede">Pour chaque année, dix tubes du monde entier défilent, dix secondes chacune. À la fin, choisis la plus connue.</p>
+  </header>
+  <div class="strip" id="strip" role="img" aria-label="Progression"></div>
+  <section class="stage" id="stage"></section>
+  <p class="foot">Les pochettes viennent de Deezer ou d'iTunes. Chaque extrait est l'aperçu de 30 secondes qu'iTunes a choisi pour le titre (souvent un passage fort, pas toujours le refrain), joué pendant 10 secondes. Le son se lit quand le fichier est ouvert dans un navigateur. Le bouton « Écouter » ouvre la chanson sur YouTube. La chanson « la plus connue » est mon choix éditorial, pas un classement officiel, et les années de sortie sont indicatives.</p>
+</div>
+
+<script>
+// année: [réponse, [[titre, artiste], ...]]  (10 chansons par année, monde entier)
+const Y = {
+1970: ["Let It Be", [["Let It Be","The Beatles"],["Bridge over Troubled Water","Simon & Garfunkel"],["Lola","The Kinks"],["Paranoid","Black Sabbath"],["ABC","The Jackson 5"],["Ain't No Mountain High Enough","Diana Ross"],["Spirit in the Sky","Norman Greenbaum"],["Black Magic Woman","Santana"],["American Woman","The Guess Who"],["Yellow River","Christie"]]],
+1971: ["Imagine", [["Imagine","John Lennon"],["Stairway to Heaven","Led Zeppelin"],["Maggie May","Rod Stewart"],["Brown Sugar","The Rolling Stones"],["Riders on the Storm","The Doors"],["Tiny Dancer","Elton John"],["Layla","Derek and the Dominos"],["What's Going On","Marvin Gaye"],["Won't Get Fooled Again","The Who"],["Joy to the World","Three Dog Night"]]],
+1972: ["Smoke on the Water", [["Smoke on the Water","Deep Purple"],["American Pie","Don McLean"],["Rocket Man","Elton John"],["Superstition","Stevie Wonder"],["Lean on Me","Bill Withers"],["Walk on the Wild Side","Lou Reed"],["Starman","David Bowie"],["School's Out","Alice Cooper"],["Heart of Gold","Neil Young"],["Take It Easy","Eagles"]]],
+1973: ["Live and Let Die", [["Live and Let Die","Wings"],["Money","Pink Floyd"],["Free Bird","Lynyrd Skynyrd"],["Knockin' on Heaven's Door","Bob Dylan"],["Killing Me Softly with His Song","Roberta Flack"],["Let's Get It On","Marvin Gaye"],["You're So Vain","Carly Simon"],["Goodbye Yellow Brick Road","Elton John"],["Tie a Yellow Ribbon Round the Ole Oak Tree","Dawn"],["Radar Love","Golden Earring"]]],
+1974: ["Waterloo", [["Waterloo","ABBA"],["Sweet Home Alabama","Lynyrd Skynyrd"],["Band on the Run","Wings"],["Kung Fu Fighting","Carl Douglas"],["Piano Man","Billy Joel"],["Rebel Rebel","David Bowie"],["Seasons in the Sun","Terry Jacks"],["Cat's in the Cradle","Harry Chapin"],["Rock Your Baby","George McCrae"],["Can't Get Enough of Your Love, Babe","Barry White"]]],
+1975: ["Bohemian Rhapsody", [["Bohemian Rhapsody","Queen"],["Wish You Were Here","Pink Floyd"],["Born to Run","Bruce Springsteen"],["I'm Not in Love","10cc"],["Mamma Mia","ABBA"],["Sweet Emotion","Aerosmith"],["Lady Marmalade","Labelle"],["Fame","David Bowie"],["One of These Nights","Eagles"],["Jive Talkin'","Bee Gees"]]],
+1976: ["Hotel California", [["Hotel California","Eagles"],["Dancing Queen","ABBA"],["Don't Go Breaking My Heart","Elton John"],["More Than a Feeling","Boston"],["Play That Funky Music","Wild Cherry"],["Fernando","ABBA"],["December, 1963 (Oh, What a Night)","The Four Seasons"],["You Should Be Dancing","Bee Gees"],["Dream Weaver","Gary Wright"],["Don't Fear the Reaper","Blue Öyster Cult"]]],
+1977: ["Stayin' Alive", [["Stayin' Alive","Bee Gees"],["Dreams","Fleetwood Mac"],["Go Your Own Way","Fleetwood Mac"],["Heroes","David Bowie"],["God Save the Queen","Sex Pistols"],["I Feel Love","Donna Summer"],["Sir Duke","Stevie Wonder"],["Knowing Me, Knowing You","ABBA"],["Don't Stop","Fleetwood Mac"],["Barracuda","Heart"]]],
+1978: ["Y.M.C.A.", [["Y.M.C.A.","Village People"],["Night Fever","Bee Gees"],["Le Freak","Chic"],["Baker Street","Gerry Rafferty"],["Wuthering Heights","Kate Bush"],["Miss You","The Rolling Stones"],["Rivers of Babylon","Boney M."],["You're the One That I Want","John Travolta"],["Heart of Glass","Blondie"],["Love Is in the Air","John Paul Young"]]],
+1979: ["I Will Survive", [["I Will Survive","Gloria Gaynor"],["Another Brick in the Wall (Part 2)","Pink Floyd"],["Don't Stop 'Til You Get Enough","Michael Jackson"],["My Sharona","The Knack"],["Highway to Hell","AC/DC"],["Video Killed the Radio Star","The Buggles"],["Rapper's Delight","The Sugarhill Gang"],["Good Times","Chic"],["London Calling","The Clash"],["Hot Stuff","Donna Summer"]]],
+1980: ["Another One Bites the Dust", [["Another One Bites the Dust","Queen"],["Back in Black","AC/DC"],["Call Me","Blondie"],["Crazy Little Thing Called Love","Queen"],["Ashes to Ashes","David Bowie"],["Love Will Tear Us Apart","Joy Division"],["The Winner Takes It All","ABBA"],["Funkytown","Lipps Inc."],["Whip It","Devo"],["Don't Stand So Close to Me","The Police"]]],
+1981: ["Don't Stop Believin'", [["Don't Stop Believin'","Journey"],["Under Pressure","Queen"],["Tainted Love","Soft Cell"],["Bette Davis Eyes","Kim Carnes"],["Jessie's Girl","Rick Springfield"],["Don't You Want Me","The Human League"],["Start Me Up","The Rolling Stones"],["Kids in America","Kim Wilde"],["Just Can't Get Enough","Depeche Mode"],["Every Little Thing She Does Is Magic","The Police"]]],
+1982: ["Eye of the Tiger", [["Eye of the Tiger","Survivor"],["Africa","Toto"],["I Love Rock 'n' Roll","Joan Jett"],["Come On Eileen","Dexys Midnight Runners"],["Hungry Like the Wolf","Duran Duran"],["Mad World","Tears for Fears"],["Jack & Diane","John Mellencamp"],["Down Under","Men at Work"],["Our House","Madness"],["Rio","Duran Duran"]]],
+1983: ["Billie Jean", [["Billie Jean","Michael Jackson"],["Every Breath You Take","The Police"],["Sweet Dreams (Are Made of This)","Eurythmics"],["Beat It","Michael Jackson"],["Girls Just Want to Have Fun","Cyndi Lauper"],["Total Eclipse of the Heart","Bonnie Tyler"],["Karma Chameleon","Culture Club"],["Blue Monday","New Order"],["Let's Dance","David Bowie"],["Flashdance What a Feeling","Irene Cara"]]],
+1984: ["Purple Rain", [["Purple Rain","Prince"],["When Doves Cry","Prince"],["Like a Virgin","Madonna"],["Jump","Van Halen"],["Born in the U.S.A.","Bruce Springsteen"],["Ghostbusters","Ray Parker Jr."],["Wake Me Up Before You Go-Go","Wham!"],["Careless Whisper","George Michael"],["Relax","Frankie Goes to Hollywood"],["Footloose","Kenny Loggins"]]],
+1985: ["Take On Me", [["Take On Me","a-ha"],["Money for Nothing","Dire Straits"],["We Are the World","USA for Africa"],["Everybody Wants to Rule the World","Tears for Fears"],["Don't You (Forget About Me)","Simple Minds"],["The Power of Love","Huey Lewis and the News"],["Running Up That Hill","Kate Bush"],["Rock Me Amadeus","Falco"],["Axel F","Harold Faltermeyer"],["Live Is Life","Opus"]]],
+1986: ["Livin' on a Prayer", [["Livin' on a Prayer","Bon Jovi"],["Sledgehammer","Peter Gabriel"],["Take My Breath Away","Berlin"],["Walk Like an Egyptian","The Bangles"],["The Final Countdown","Europe"],["West End Girls","Pet Shop Boys"],["Don't Dream It's Over","Crowded House"],["Papa Don't Preach","Madonna"],["Walk This Way","Run-D.M.C."],["(You Gotta) Fight for Your Right (To Party!)","Beastie Boys"]]],
+1987: ["Never Gonna Give You Up", [["Never Gonna Give You Up","Rick Astley"],["With or Without You","U2"],["I Wanna Dance with Somebody","Whitney Houston"],["Bad","Michael Jackson"],["Sweet Child o' Mine","Guns N' Roses"],["La Isla Bonita","Madonna"],["Faith","George Michael"],["Here I Go Again","Whitesnake"],["(I've Had) The Time of My Life","Bill Medley"],["Fairytale of New York","The Pogues"]]],
+1988: ["Don't Worry, Be Happy", [["Don't Worry, Be Happy","Bobby McFerrin"],["Smooth Criminal","Michael Jackson"],["Fast Car","Tracy Chapman"],["Orinoco Flow","Enya"],["Never Tear Us Apart","INXS"],["Every Rose Has Its Thorn","Poison"],["I Should Be So Lucky","Kylie Minogue"],["Beds Are Burning","Midnight Oil"],["Where Is My Mind?","Pixies"],["Wild Thing","Tone Loc"]]],
+1989: ["Like a Prayer", [["Like a Prayer","Madonna"],["Another Day in Paradise","Phil Collins"],["Love Shack","The B-52's"],["Free Fallin'","Tom Petty"],["Personal Jesus","Depeche Mode"],["Fight the Power","Public Enemy"],["Eternal Flame","The Bangles"],["Lambada","Kaoma"],["She Drives Me Crazy","Fine Young Cannibals"],["Straight Up","Paula Abdul"]]],
+1990: ["Nothing Compares 2 U", [["Nothing Compares 2 U","Sinéad O'Connor"],["Vogue","Madonna"],["Ice Ice Baby","Vanilla Ice"],["Wind of Change","Scorpions"],["Enjoy the Silence","Depeche Mode"],["U Can't Touch This","MC Hammer"],["Groove Is in the Heart","Deee-Lite"],["It Must Have Been Love","Roxette"],["Sadeness (Part I)","Enigma"],["Blaze of Glory","Jon Bon Jovi"]]],
+1991: ["Smells Like Teen Spirit", [["Smells Like Teen Spirit","Nirvana"],["Losing My Religion","R.E.M."],["(Everything I Do) I Do It for You","Bryan Adams"],["Enter Sandman","Metallica"],["Black or White","Michael Jackson"],["Alive","Pearl Jam"],["Wicked Game","Chris Isaak"],["Gonna Make You Sweat (Everybody Dance Now)","C+C Music Factory"],["Unbelievable","EMF"],["I'm Too Sexy","Right Said Fred"]]],
+1992: ["I Will Always Love You", [["I Will Always Love You","Whitney Houston"],["Tears in Heaven","Eric Clapton"],["November Rain","Guns N' Roses"],["Under the Bridge","Red Hot Chili Peppers"],["Rhythm Is a Dancer","Snap!"],["Baby Got Back","Sir Mix-a-Lot"],["End of the Road","Boyz II Men"],["Jump Around","House of Pain"],["Creep","Radiohead"],["Nothing Else Matters","Metallica"]]],
+1993: ["What Is Love", [["What Is Love","Haddaway"],["Mr. Vain","Culture Beat"],["No Limit","2 Unlimited"],["Informer","Snow"],["Linger","The Cranberries"],["Heart-Shaped Box","Nirvana"],["Dreamlover","Mariah Carey"],["I'd Do Anything for Love (But I Won't Do That)","Meat Loaf"],["Rhythm of the Night","Corona"],["Whoomp! (There It Is)","Tag Team"]]],
+1994: ["All I Want for Christmas Is You", [["All I Want for Christmas Is You","Mariah Carey"],["Basket Case","Green Day"],["Zombie","The Cranberries"],["Streets of Philadelphia","Bruce Springsteen"],["The Sign","Ace of Base"],["Can You Feel the Love Tonight","Elton John"],["Cotton Eye Joe","Rednex"],["Black Hole Sun","Soundgarden"],["Live Forever","Oasis"],["Love Is All Around","Wet Wet Wet"]]],
+1995: ["Wonderwall", [["Wonderwall","Oasis"],["Gangsta's Paradise","Coolio"],["Waterfalls","TLC"],["Common People","Pulp"],["Kiss from a Rose","Seal"],["Scatman (Ski-Ba-Bop-Ba-Dop-Bop)","Scatman John"],["You Oughta Know","Alanis Morissette"],["Lemon Tree","Fool's Garden"],["Boombastic","Shaggy"],["Fantasy","Mariah Carey"]]],
+1996: ["Wannabe", [["Wannabe","Spice Girls"],["Macarena","Los del Río"],["Killing Me Softly with His Song","Fugees"],["Ironic","Alanis Morissette"],["Don't Look Back in Anger","Oasis"],["No Diggity","Blackstreet"],["Return of the Mack","Mark Morrison"],["Firestarter","The Prodigy"],["Children","Robert Miles"],["I Love You Always Forever","Donna Lewis"]]],
+1997: ["Barbie Girl", [["Barbie Girl","Aqua"],["Tubthumping","Chumbawamba"],["Bitter Sweet Symphony","The Verve"],["Candle in the Wind 1997","Elton John"],["MMMBop","Hanson"],["Men in Black","Will Smith"],["I'll Be Missing You","Puff Daddy"],["Song 2","Blur"],["Karma Police","Radiohead"],["Everybody (Backstreet's Back)","Backstreet Boys"]]],
+1998: ["My Heart Will Go On", [["My Heart Will Go On","Céline Dion"],["Baby One More Time","Britney Spears"],["Blue (Da Ba Dee)","Eiffel 65"],["Believe","Cher"],["Iris","Goo Goo Dolls"],["Ray of Light","Madonna"],["I Don't Want to Miss a Thing","Aerosmith"],["Praise You","Fatboy Slim"],["Torn","Natalie Imbruglia"],["Frozen","Madonna"]]],
+1999: ["Livin' la Vida Loca", [["Livin' la Vida Loca","Ricky Martin"],["Mambo No. 5 (A Little Bit of...)","Lou Bega"],["Smooth","Santana"],["Genie in a Bottle","Christina Aguilera"],["All Star","Smash Mouth"],["I Want It That Way","Backstreet Boys"],["Californication","Red Hot Chili Peppers"],["Bailamos","Enrique Iglesias"],["Scar Tissue","Red Hot Chili Peppers"],["Sandstorm","Darude"]]],
+2000: ["Oops!... I Did It Again", [["Oops!... I Did It Again","Britney Spears"],["The Real Slim Shady","Eminem"],["Stan","Eminem"],["Bye Bye Bye","*NSYNC"],["Beautiful Day","U2"],["Kryptonite","3 Doors Down"],["Say My Name","Destiny's Child"],["Rock DJ","Robbie Williams"],["Lady (Hear Me Tonight)","Modjo"],["Who Let the Dogs Out","Baha Men"]]],
+2001: ["In the End", [["In the End","Linkin Park"],["Can't Get You Out of My Head","Kylie Minogue"],["Clint Eastwood","Gorillaz"],["Fallin'","Alicia Keys"],["It Wasn't Me","Shaggy"],["Hero","Enrique Iglesias"],["Whenever, Wherever","Shakira"],["Last Nite","The Strokes"],["Lady Marmalade","Christina Aguilera"],["Bootylicious","Destiny's Child"]]],
+2002: ["Lose Yourself", [["Lose Yourself","Eminem"],["Complicated","Avril Lavigne"],["Clocks","Coldplay"],["Dilemma","Nelly"],["Hot in Herre","Nelly"],["A Thousand Miles","Vanessa Carlton"],["Don't Know Why","Norah Jones"],["Without Me","Eminem"],["Dirrty","Christina Aguilera"],["Sk8er Boi","Avril Lavigne"]]],
+2003: ["Seven Nation Army", [["Seven Nation Army","The White Stripes"],["Hey Ya!","OutKast"],["Crazy in Love","Beyoncé"],["In da Club","50 Cent"],["Bring Me to Life","Evanescence"],["Where Is the Love?","The Black Eyed Peas"],["Numb","Linkin Park"],["Dragostea Din Tei","O-Zone"],["Ignition (Remix)","R. Kelly"],["Stacy's Mom","Fountains of Wayne"]]],
+2004: ["Mr. Brightside", [["Mr. Brightside","The Killers"],["Toxic","Britney Spears"],["Yeah!","Usher"],["American Idiot","Green Day"],["Take Me Out","Franz Ferdinand"],["Boulevard of Broken Dreams","Green Day"],["Vertigo","U2"],["Call on Me","Eric Prydz"],["Burn","Usher"],["Float On","Modest Mouse"]]],
+2005: ["Feel Good Inc.", [["Feel Good Inc.","Gorillaz"],["Hung Up","Madonna"],["Since U Been Gone","Kelly Clarkson"],["Fix You","Coldplay"],["Gold Digger","Kanye West"],["Hollaback Girl","Gwen Stefani"],["Wake Me Up When September Ends","Green Day"],["Pon de Replay","Rihanna"],["You're Beautiful","James Blunt"],["Don't Cha","The Pussycat Dolls"]]],
+2006: ["Hips Don't Lie", [["Hips Don't Lie","Shakira"],["Crazy","Gnarls Barkley"],["SexyBack","Justin Timberlake"],["Chasing Cars","Snow Patrol"],["Rehab","Amy Winehouse"],["Dani California","Red Hot Chili Peppers"],["Welcome to the Black Parade","My Chemical Romance"],["Supermassive Black Hole","Muse"],["Promiscuous","Nelly Furtado"],["Hey There Delilah","Plain White T's"]]],
+2007: ["Umbrella", [["Umbrella","Rihanna"],["Stronger","Kanye West"],["Crank That (Soulja Boy)","Soulja Boy"],["Big Girls Don't Cry","Fergie"],["Apologize","Timbaland"],["Valerie","Mark Ronson"],["Bleeding Love","Leona Lewis"],["Grace Kelly","Mika"],["Smile","Lily Allen"],["Beautiful Girls","Sean Kingston"]]],
+2008: ["Viva la Vida", [["Viva la Vida","Coldplay"],["Single Ladies (Put a Ring on It)","Beyoncé"],["Just Dance","Lady Gaga"],["I Kissed a Girl","Katy Perry"],["Paper Planes","M.I.A."],["Sex on Fire","Kings of Leon"],["Love Story","Taylor Swift"],["Poker Face","Lady Gaga"],["Disturbia","Rihanna"],["Kids","MGMT"]]],
+2009: ["Bad Romance", [["Bad Romance","Lady Gaga"],["I Gotta Feeling","The Black Eyed Peas"],["Boom Boom Pow","The Black Eyed Peas"],["Empire State of Mind","Jay-Z"],["Fireflies","Owl City"],["Paparazzi","Lady Gaga"],["Party in the U.S.A.","Miley Cyrus"],["Hey, Soul Sister","Train"],["You Belong with Me","Taylor Swift"],["Down","Jay Sean"]]],
+2010: ["Waka Waka (This Time for Africa)", [["Waka Waka (This Time for Africa)","Shakira"],["Firework","Katy Perry"],["Rolling in the Deep","Adele"],["Teenage Dream","Katy Perry"],["Tik Tok","Kesha"],["Love the Way You Lie","Eminem"],["Telephone","Lady Gaga"],["Just the Way You Are","Bruno Mars"],["California Gurls","Katy Perry"],["Forget You","CeeLo Green"]]],
+};
+
+const DUR = 10000;
+const YEARS = Object.keys(Y).map(Number).sort((a, b) => a - b);
+const DATA = YEARS.map((y) => ({ y, answer: Y[y][0], songs: Y[y][1] }));
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+const S = { r: 0, phase: "intro", i: 0, t0: 0, res: {}, sound: "unknown", nosound: {} };
+let timer = null;
+const audio = new Audio();
+audio.preload = "auto";
+const cache = new Map();
+const covers = new Map();
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const link = (s) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(s[0] + " " + s[1]);
+const cur = () => DATA[S.r];
+const answerOf = (d) => d.songs.find((s) => s[0] === d.answer);
+const norm = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+
+function jsonp(url, ms) {
+  return new Promise((resolve, reject) => {
+    const cb = "cb" + Date.now().toString(36) + Math.floor(Math.random() * 1e6);
+    const s = document.createElement("script");
+    let to;
+    const cleanup = () => { clearTimeout(to); try { delete window[cb]; } catch (e) { window[cb] = undefined; } s.remove(); };
+    to = setTimeout(() => { cleanup(); reject(new Error("délai dépassé")); }, ms || 8000);
+    window[cb] = (j) => { cleanup(); resolve(j); };
+    s.onerror = () => { cleanup(); reject(new Error("script refusé")); };
+    s.src = url + (url.indexOf("?") >= 0 ? "&" : "?") + "callback=" + cb;
+    document.head.appendChild(s);
+  });
+}
+
+function pickByName(items, getTitle, getArtist, song) {
+  const t = norm(song[0].replace(/\(.*?\)/g, ""));
+  const aw0 = norm(song[1].split(/ et | and |, /)[0]).split(" ").filter(Boolean);
+  const aw = aw0.some((w) => w.length > 2) ? aw0.filter((w) => w.length > 2) : aw0;
+  for (const x of items || []) {
+    const tn = norm(String(getTitle(x) || "").replace(/\(.*?\)/g, ""));
+    const an = norm(getArtist(x) || "");
+    if (!(tn.includes(t) || t.includes(tn))) continue;
+    if (!aw.some((w) => an.includes(w))) continue;
+    if (/karaoke|instrumental|tribute|cover/i.test(String(getTitle(x)))) continue;
+    return x;
+  }
+  return null;
+}
+
+async function deezer(song) {
+  const artist = song[1].split(/ et | and |, /)[0];
+  const q = song[0].replace(/…/g, " ") + " " + artist;
+  const j = await jsonp("https://api.deezer.com/search?output=jsonp&limit=10&q=" + encodeURIComponent(q), 8000);
+  const x = pickByName((j && j.data || []).filter((r) => r.preview), (r) => r.title, (r) => r.artist && r.artist.name, song);
+  return x && x.preview ? { url: x.preview, cover: (x.album && (x.album.cover_big || x.album.cover_medium)) || "" } : null;
+}
+
+async function itunes(song, year) {
+  const artist = song[1].split(/ et | and |, /)[0];
+  const url = "https://itunes.apple.com/search?media=music&entity=song&country=US&limit=15&term=" + encodeURIComponent(song[0].replace(/…/g, " ") + " " + artist);
+  let j;
+  try {
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 6000);
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(to);
+    j = await r.json();
+  } catch (e) {
+    j = await jsonp(url, 8000);
+  }
+  const items = (j.results || []).filter((x) => x.previewUrl).sort((a, b) => Math.abs(new Date(a.releaseDate).getFullYear() - year) - Math.abs(new Date(b.releaseDate).getFullYear() - year));
+  const x = pickByName(items, (r) => r.trackName, (r) => r.artistName, song);
+  return x ? { url: x.previewUrl, cover: (x.artworkUrl100 || "").replace(/\/\d+x\d+bb\./, "/600x600bb.") } : null;
+}
+
+function findPreview(song, year) {
+  const key = song[0] + "|" + song[1];
+  if (cache.has(key)) return cache.get(key);
+  const p = (async () => {
+    const errs = [];
+    for (const [name, src] of [["Deezer", deezer], ["iTunes", itunes]]) {
+      try {
+        const got = await src(song, year);
+        if (got && got.url) { S.sound = "ok"; if (got.cover) covers.set(key, got.cover); return got.url; }
+      } catch (e) { errs.push(name + " : " + ((e && e.message) || e)); }
+    }
+    if (errs.length === 2 && S.sound !== "ok") { S.sound = "blocked"; S.diag = errs.join(" ; "); }
+    return null;
+  })();
+  cache.set(key, p);
+  return p;
+}
+
+function renderStrip() {
+  $("strip").innerHTML = DATA.map((d, k) => {
+    const r = S.res[k];
+    const cls = r ? (r.ok ? "ok" : "ko") : (S.phase !== "final" && k === S.r ? "cur" : "");
+    return `<i class="${cls}"></i>`;
+  }).join("");
+}
+
+function cv(d, s, k, num) {
+  const c = covers.get(s[0] + "|" + s[1]);
+  return `<span class="cv">${num === false ? "" : `<span class="n">${k + 1}</span>`}<img alt="" data-k="${k}" data-y="${d.y}"${c ? ` src="${esc(c)}" class="on"` : ""}></span>`;
+}
+
+function fillCovers() {
+  const d = cur();
+  if (!d || S.phase === "final") return;
+  document.querySelectorAll("img[data-k]").forEach((img) => {
+    const k = Number(img.dataset.k), s = d.songs[k];
+    if (!s || img.dataset.y !== String(d.y) || img.getAttribute("src")) return;
+    if (S.phase === "listening" && k > S.i + 1) return;
+    findPreview(s, d.y).then(() => {
+      const c = covers.get(s[0] + "|" + s[1]);
+      if (c && img.isConnected && !img.getAttribute("src")) { img.onload = () => img.classList.add("on"); img.src = c; }
+    });
+  });
+}
+
+function songRow(d, s, k) {
+  const ph = S.phase;
+  let cls = "song", disabled = " disabled", bar = "";
+  if (ph === "intro" || ph === "loading") cls += " todo";
+  if (ph === "listening") {
+    if (k < S.i) cls += " done";
+    else if (k === S.i) { cls += " active"; bar = '<span class="bar"><i></i></span>'; }
+    else cls += " todo";
+  }
+  if (ph === "choose") { cls += " pickable"; disabled = ""; if (k === S.sel) cls += " selected"; }
+  if (ph === "verdict") {
+    const res = S.res[S.r];
+    if (s[0] === d.answer) cls += " right";
+    else if (k === res.pick) cls += " wrong";
+    else cls += " dim";
+  }
+  const tag = s[2] ? `<span class="tag">${s[2]}</span>` : "<span></span>";
+  return `<li class="${cls}">
+    <button class="pick" type="button" data-k="${k}"${disabled}${ph === "choose" ? ` aria-pressed="${k === S.sel}"` : ""}>
+      ${cv(d, s, k)}
+      <span class="txt"><span class="t">${esc(s[0])}</span><span class="a">${esc(s[1])}</span></span>
+      ${tag}${bar}
+    </button>
+    <a class="listen" href="${link(s)}" target="_blank" rel="noopener" aria-label="Écouter ${esc(s[0])} sur YouTube"><span class="long">Écouter </span>↗</a>
+  </li>`;
+}
+
+function renderStage() {
+  if (S.phase === "final") return renderFinal();
+  $("stage").className = "stage";
+  const d = cur(), ph = S.phase, last = S.r === DATA.length - 1;
+  let status = "", actions = "", verdict = "", note = "";
+  if (S.sound === "blocked") note = `<p class="note">Le son n'a pas pu être chargé. « Écouter » ouvre la chanson sur YouTube en attendant.<br><small>Détail : ${esc(S.diag || "inconnu")}</small></p>`;
+  if (ph === "intro") {
+    status = `Dix chansons de ${d.y}, dix secondes chacune. Ensuite, tu choisis la plus connue.`;
+    actions = `<button class="btn" id="go" type="button">Lancer l'écoute</button>
+      <label class="jump" for="jump">Année <select id="jump">${DATA.map((x, k) => `<option value="${k}"${k === S.r ? " selected" : ""}>${x.y}</option>`).join("")}</select></label>`;
+  } else if (ph === "loading") {
+    status = "Chargement du premier extrait…";
+  } else if (ph === "listening") {
+    status = `Extrait ${S.i + 1} sur 10`;
+    actions = `<button class="btn" id="nextsong" type="button">${S.i < 9 ? "Suivant ›" : "Terminer ›"}</button>
+      <button class="btn ghost" id="skip" type="button">Passer<span class="long"> à la sélection</span></button>`;
+  } else if (ph === "choose") {
+    const chosen = S.sel != null ? d.songs[S.sel] : null;
+    status = chosen
+      ? `Ton choix : « ${esc(chosen[0])} ». Touche-la encore pour annuler, ou choisis-en une autre.`
+      : "Écoute terminée. Touche la chanson que tu penses la plus connue, puis valide.";
+    actions = `<button class="btn" id="validate" type="button"${chosen ? "" : " disabled"}>Valider mon choix</button>
+      <button class="btn ghost" id="again" type="button">Réécouter</button>`;
+  } else if (ph === "verdict") {
+    const res = S.res[S.r], a = answerOf(d), picked = d.songs[res.pick];
+    const ai = d.songs.findIndex((s) => s[0] === d.answer);
+    verdict = `<div class="verdict ${res.ok ? "ok" : "ko"}" id="verdict" role="status" tabindex="-1">
+      <p class="v-title">${res.ok ? "Bonne réponse" : "Pas cette fois"}</p>
+      <div class="v-row">${cv(d, d.songs[ai], ai, false)}<p>${res.ok ? "" : `Tu as choisi « ${esc(picked[0])} ». `}La plus connue de ${d.y} : <strong>${esc(a[0])}</strong>, ${esc(a[1])}.</p></div>
+      <button class="btn" id="next" type="button">${last ? "Voir mon score" : "Année suivante"}</button>
+    </div>`;
+  }
+  let now = "";
+  if (ph === "listening") {
+    const s = d.songs[S.i];
+    now = `<div class="now">${cv(d, s, S.i, false)}<div class="now-t"><p class="now-title">${esc(s[0])}</p><p class="now-artist">${esc(s[1])}</p></div></div>`;
+  }
+  $("stage").innerHTML = `
+    <div class="left">
+    <div class="stage-head">
+      <div class="disc${ph === "listening" ? " spin" : ""}" aria-hidden="true"></div>
+      <div><p class="kicker">Année ${S.r + 1} sur ${DATA.length}</p><h2>${d.y}</h2></div>
+    </div>
+    ${note}
+    ${now}
+    ${status ? `<p class="status" id="status">${status}</p>` : ""}
+    ${actions ? `<div class="actions">${actions}</div>` : ""}
+    ${verdict}
+    </div>
+    <ol class="songs">${d.songs.map((s, k) => songRow(d, s, k)).join("")}</ol>`;
+  fillCovers();
+  if (ph === "verdict") { const v = $("verdict"); v.scrollIntoView({ block: "nearest", behavior: "smooth" }); v.focus({ preventScroll: true }); }
+}
+
+function renderFinal() {
+  const keys = Object.keys(S.res).map(Number).sort((a, b) => a - b);
+  const score = keys.filter((k) => S.res[k].ok).length;
+  const msg = score === keys.length ? "Sans faute. Tu connais ton répertoire." : score / keys.length >= 0.6 ? "Belle oreille." : score / keys.length >= 0.3 ? "Pas mal du tout." : "Il reste de belles chansons à découvrir.";
+  $("stage").className = "stage final";
+  $("stage").innerHTML = `
+    <div class="stage-head">
+      <div class="disc" aria-hidden="true"></div>
+      <div><p class="kicker">Résultat</p><h2>${score} sur ${keys.length}</h2></div>
+    </div>
+    <p class="status">${msg}</p>
+    <ul class="recap">${keys.map((k) => {
+      const d = DATA[k], r = S.res[k], a = answerOf(d), p = d.songs[r.pick];
+      return `<li class="${r.ok ? "ok" : "ko"}"><span class="d">${d.y}</span><span class="l">${r.ok ? "✓" : "✗"} ${r.ok ? `<b>${esc(a[0])}</b>, ${esc(a[1])}` : `Ton choix : ${esc(p[0])}. La plus connue : <b>${esc(a[0])}</b>, ${esc(a[1])}`}</span></li>`;
+    }).join("")}</ul>
+    <div class="actions"><button class="btn" id="restart" type="button">Rejouer</button></div>`;
+}
+
+function render() { renderStrip(); renderStage(); }
+
+function stopTimer() { if (timer) { clearInterval(timer); timer = null; } try { audio.pause(); } catch (e) {} }
+
+function playSong(k, url) {
+  if (!url) { S.nosound[k] = true; return; }
+  try {
+    audio.src = url;
+    audio.currentTime = 0;
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => { S.nosound[k] = true; });
+  } catch (e) { S.nosound[k] = true; }
+}
+
+function prefetch(k) {
+  const d = cur();
+  if (k < d.songs.length) findPreview(d.songs[k], d.y);
+}
+
+async function startListening() {
+  stopTimer();
+  // amorçage du son dans le geste de l'utilisateur
+  try { audio.src = SILENT; const p = audio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {}); } catch (e) {}
+  S.phase = "loading"; S.nosound = {}; S.sel = null; render();
+  const d = cur();
+  const url = await findPreview(d.songs[0], d.y);
+  if (S.phase !== "loading") return;
+  S.phase = "listening"; S.i = 0; S.t0 = Date.now();
+  render();
+  playSong(0, url);
+  prefetch(1);
+  timer = setInterval(tick, 100);
+}
+
+function advance() {
+  try { audio.pause(); } catch (x) {}
+  if (S.i < 9) {
+    S.i++; S.t0 = Date.now();
+    const k = S.i, d = cur();
+    render();
+    findPreview(d.songs[k], d.y).then((url) => { if (S.phase === "listening" && S.i === k) playSong(k, url); });
+    prefetch(k + 1);
+  } else { stopTimer(); S.sel = null; S.phase = "choose"; render(); }
+}
+
+function tick() {
+  const e = Date.now() - S.t0;
+  if (e >= DUR) { advance(); return; }
+  const bar = document.querySelector(".song.active .bar i");
+  if (bar) bar.style.width = (e / DUR * 100) + "%";
+  const st = $("status");
+  if (st) st.textContent = `Extrait ${S.i + 1} sur 10 · encore ${Math.ceil((DUR - e) / 1000)} s` + (S.nosound[S.i] ? " · pas d'extrait sonore, utilise « Écouter »" : "");
+}
+
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest("button");
+  if (!t) return;
+  if (t.id === "go" || t.id === "again") startListening();
+  else if (t.id === "nextsong") { if (S.phase === "listening") advance(); }
+  else if (t.id === "skip") { stopTimer(); S.sel = null; S.phase = "choose"; render(); }
+  else if (t.id === "next") {
+    stopTimer();
+    if (S.r < DATA.length - 1) { S.r++; S.phase = "intro"; } else { S.phase = "final"; }
+    render(); window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  else if (t.id === "restart") { stopTimer(); S.r = 0; S.phase = "intro"; S.res = {}; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  else if (t.classList.contains("pick") && S.phase === "choose") {
+    const k = Number(t.dataset.k);
+    S.sel = S.sel === k ? null : k;
+    render();
+  }
+  else if (t.id === "validate" && S.phase === "choose" && S.sel != null) {
+    const d = cur();
+    S.res[S.r] = { pick: S.sel, ok: d.songs[S.sel][0] === d.answer };
+    S.phase = "verdict"; render();
+  }
+});
+document.addEventListener("change", (ev) => {
+  if (ev.target.id === "jump") { S.r = Number(ev.target.value); render(); }
+});
+
+render();
+</script>
+
+</body>
+</html>
